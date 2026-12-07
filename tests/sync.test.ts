@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { authorKey } from '../hooks/authors'
+import { POLL_TROUBLE_MS, TROUBLE_AFTER_FAILURES } from '../hooks/limits'
 import { relayOf } from '../hooks/relay'
 import { enqueue, initialSync, nextDelay, tick } from '../hooks/sync'
 import { callerAs, callerFor, fakeDb, type FakeDb } from './fake-db'
@@ -120,9 +121,11 @@ test('a peer message that does not parse still moves the cursor, so it is not fe
   expect(peer.calls.filter(c => c.action === 'query').length).toBe(queries)
 })
 
-test('delay: 1s open, 5s closed, doubling on failure up to 30s', () => {
+test('delay: 1s open, 5s closed, doubling on failure up to 30s; a room off screen that keeps failing waits ten minutes', () => {
   expect(nextDelay({ isPaneOpen: true, failures: 0 })).toBe(1_000)
   expect(nextDelay({ isPaneOpen: false, failures: 0 })).toBe(5_000)
   expect(nextDelay({ isPaneOpen: true, failures: 2 })).toBe(4_000)
-  expect(nextDelay({ isPaneOpen: false, failures: 9 })).toBe(30_000)
+  expect(nextDelay({ isPaneOpen: false, failures: TROUBLE_AFTER_FAILURES - 1 })).toBe(30_000)
+  expect(nextDelay({ isPaneOpen: true, failures: 9 })).toBe(30_000)
+  expect(nextDelay({ isPaneOpen: false, failures: 9 })).toBe(POLL_TROUBLE_MS)
 })

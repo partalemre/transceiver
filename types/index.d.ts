@@ -43,8 +43,11 @@ export type RoomView = {
   // The peer's confirmed GitHub login (project rooms), shown beside the gate.
   ghLogin?: string
   seed: string
-  // The room's reads failed TROUBLE_AFTER_FAILURES times in a row; it is tried again with backoff.
+  // The room's reads failed TROUBLE_AFTER_FAILURES times in a row (it is then asked rarely), or this session cannot
+  // reach artifacts at all.
   isTroubled: boolean
+  // What is wrong, while something is: the room cannot be reached, its page is gone, or this session has no way to it.
+  trouble?: 'down' | 'gone' | 'away'
   // Another member's mailbox the last poll could not read: they have not shared it with this person yet.
   isBoxBlocked: boolean
   lastIsMine: boolean

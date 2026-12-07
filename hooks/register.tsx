@@ -4,6 +4,7 @@ import { ensureRepoRoom, gitIoOf, markWork } from './gitroom'
 import type { EngineInterface, On, Register } from 'claude-code'
 
 import { paneHandlers } from './actions'
+import { ARTIFACTS_SERVER, artifactsOf } from './artdb'
 import { wireAgents } from './agents'
 import { linkHere } from './bridge'
 import { description, parseCommand, runCommand } from './commands'
@@ -30,6 +31,7 @@ import { bindPane, dismissBand, patchSession, refreshPane, setPaneShown, setRepo
 import { EMPTY_PANE } from './state-types'
 import { runTool, TOOL_SPECS } from './tools'
 import { agentWords } from './words-agent'
+import { paneWords } from './words-pane'
 
 const WINDOWS_SOUND = "(New-Object Media.SoundPlayer \"$env:WINDIR\\Media\\Windows Notify Messaging.wav\").PlaySync()"
 
@@ -40,7 +42,10 @@ let machine: Promise<string> | null = null
 function hostOf($: EngineInterface): Host {
   return {
     // A git room's calls never reach the Artifact tool: the repo answers them (gitdb.ts).
-    tool: async input => (isGitUrl(input.url) ? gitDb(gitIoOf(agentHostOf($)), input) : (await $.tool.call(input as never)) as CallResult),
+    tool: async input => (isGitUrl(input.url) ? gitDb(gitIoOf(agentHostOf($)), input) : artifactsOf({
+      mcp: (tool, args) => $.mcp.call(ARTIFACTS_SERVER, tool, args),
+      tool: async call => (await $.tool.call(call as never)) as CallResult,
+    })(input)),
     storeGet: key => $.store.get(key),
     storeSet: (key, value) => $.store.set(key, value),
     now: () => $.clock.now(),
@@ -172,7 +177,7 @@ async function openPane($: EngineInterface): Promise<void> {
   await linkHere(hostOf($)).catch(() => undefined)
   // Opening the pane looks for the repo's room too: a teammate may have arrived since the session started.
   void ensureRepoRoom(agentHostOf($)).then(room => (room === null ? undefined : refreshPane())).catch(() => undefined)
-  const opened = await $.ui.open({ id: PANE_ID, title: 'Transceiver', focus: true })
+  const opened = await $.ui.open({ id: PANE_ID, title: paneWords().title, focus: true })
   setPaneShown(true)
   if (opened.isPlaced) await reportShown($)
   await refreshPane()

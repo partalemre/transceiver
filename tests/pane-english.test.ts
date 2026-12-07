@@ -36,7 +36,7 @@ type Shot = {
 }
 
 const SHOTS: Shot[] = [
-  { label: 'rooms', isBypass: true, sees: ['Transceiver', '+ New', 'Projects', 'People', 'Settings', 'Connect your computers'] },
+  { label: 'rooms', isBypass: true, sees: ['Team messages', '+ New', 'Projects', 'People', 'Settings', 'Connect your computers'] },
   { label: 'empty', rooms: [], syncs: {}, isBypass: true, sees: ['Connect your computers', 'Add a friend', 'I have a link'], desk: ['Project room'] },
   { label: 'connect', syncs: syncs({ isPending: true }), sees: ['Your messages are waiting. Allow this session once to send them.', 'Connect', 'Not now'] },
   { label: 'invite', rooms: [ROOMS.alperen, room({ id: 'ri', status: 'invited' }), { ...ROOMS.eliti, peers: [] }], isBypass: true, sees: ['Someone wants to message you', 'Accept', 'Decline'] },

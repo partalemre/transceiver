@@ -8,7 +8,7 @@ import { askUsedToday } from './budget'
 import { isConnected } from './connection'
 import { deviceNameOf, devicesRoomOf } from './devices'
 import type { Host } from './host'
-import { hubOf, type HubShown } from './hub'
+import { hubOf, isStaleInvite, type HubShown } from './hub'
 import { PANE_CLOCK_MS } from './limits'
 import { namesNow, resolveNames } from './names'
 import { bandOf } from './pane-band'
@@ -128,7 +128,7 @@ export async function refreshPane(): Promise<PaneModel | null> {
     shown = json
     await ui.setPane(model)
   }
-  await ui.setHub(hubOf(model.rooms))
+  await ui.setHub(hubOf(model.rooms.filter(room => !isStaleInvite(room, model.now))))
   await ui.setBand(bandOf({ rooms: model.rooms, isShown, now, dismissed: bandDismissed }))
   await ui.setTeam(teamOf({ rooms, syncs, names: namesNow(), repo: sessionRepo, readMark: (sync, id) => readMarkOf(sync, session.localRead[id]) }))
   return model

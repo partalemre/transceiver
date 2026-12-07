@@ -1,4 +1,4 @@
-// Every pane the MODZ hub opens draws "← MODZ" first while the hub runs; pressing it writes this mod's `home`.
+// Every pane the MODZ hub opens draws "‹ modz" and the page's name first while the hub runs; pressing it writes this mod's `home`.
 import { expect, test } from 'claude-code/testing'
 
 import { ROOMS, dmAlperen, dmZeynep, projectEliti } from './pane-fixtures'
@@ -7,7 +7,7 @@ import { mountPane, paneWorld, startSession } from './pane-world'
 const SURFACES = ['terminal', 'desktop'] as const
 const NARROW = 58
 const WIDE = 140
-const HOME_LABEL = '← modz'
+const HOME_LABEL = '‹ modz'
 const ALL = [ROOMS.alperen, ROOMS.eliti, ROOMS.zeynep]
 const SYNCS = () => ({ ra: dmAlperen(), re: projectEliti(), rz: dmZeynep() })
 

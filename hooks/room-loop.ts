@@ -23,6 +23,8 @@ const saved = new Map<string, string>()
 const timers = new Map<string, Timer>()
 const active = new Set<string>()
 const errors = new Map<string, number>()
+// Polls in a row that found this session without a way to artifacts (artdb.ts): counted here, not in the store.
+const away = new Map<string, number>()
 const used = new Map<string, number>()
 // One poll per room at a time: a poke while one is in flight runs again right after it, never beside it.
 const running = new Set<string>()
@@ -105,8 +107,12 @@ async function step(host: Host, scheduled: RoomRecord): Promise<void> {
   for (const fn of listeners) await fn({ room, state, fresh: out.fresh, isDenied: out.isDenied, docsUsed })
   // A listener that queued a message (an answer) gets it sent at once rather than a poll later.
   const isQueued = (syncs.get(room.id)?.pending.length ?? 0) > state.pending.length
+  // A session whose artifact server is still starting gets there in a poll or two; one that never will slows down.
+  const missed = state.trouble === 'unreachable' ? (away.get(room.id) ?? 0) + 1 : 0
+  away.set(room.id, missed)
   // Only the room on screen polls fast: dozens of open sessions read the same rooms.
-  schedule(host, room, isQueued ? 0 : nextDelay({ isPaneOpen: isPaneOpen && viewing === room.id, failures: state.failures }))
+  const failures = Math.max(state.failures, missed)
+  schedule(host, room, isQueued && missed === 0 ? 0 : nextDelay({ isPaneOpen: isPaneOpen && viewing === room.id, failures }))
 }
 
 // For the debug log alone. A relay error's text is the tool's, which can quote a room, so it logs by name; any other
@@ -131,7 +137,7 @@ async function run(host: Host, room: RoomRecord): Promise<void> {
     const failures = (errors.get(room.id) ?? 0) + 1
     errors.set(room.id, failures)
     host.log(`transceiver: ${room.title}: ${errorLine(err)}`)
-    schedule(host, room, nextDelay({ isPaneOpen, failures }))
+    schedule(host, room, nextDelay({ isPaneOpen: isPaneOpen && viewing === room.id, failures }))
   } finally {
     running.delete(room.id)
   }
@@ -164,6 +170,7 @@ export async function forgetRoom(host: Host, roomId: string): Promise<void> {
   syncs.delete(roomId)
   saved.delete(roomId)
   errors.delete(roomId)
+  away.delete(roomId)
   await host.storeSet(syncKey(roomId), null)
 }
 

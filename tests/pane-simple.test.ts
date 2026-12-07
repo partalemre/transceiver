@@ -35,7 +35,7 @@ const drawn = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn(
 const buttons = async (ui: any, key: string): Promise<number> => (await ui.findAll({ type: 'Button', key })).length
 const inputs = async (ui: any, key: string): Promise<number> => (await ui.findAll({ type: 'Input', key })).length
 
-const TROUBLE = 'Yeniden bağlanıyor'
+const TROUBLE = 'Odaya ulaşılamıyor'
 // Reads fail and recover on the room's own backoff: the clock moves until the stored count of failures in a row
 // is the one asked for.
 async function pollUntil(w: World, failures: number): Promise<void> {
@@ -92,7 +92,7 @@ for (const surface of SURFACES) {
     await w.clock.advance(5_000)
     expect(await drawn(ui)).toContain('kutusu henüz seninle paylaşılmadı')
     await ui.press({ key: 'open-ra' })
-    expect(await drawn(ui)).toContain('Alperen kutusunu henüz seninle paylaşmadı')
+    expect(await drawn(ui)).toContain('Alperen mesaj kutusunu (claude.ai sayfasını) henüz seninle paylaşmadı')
   })
 
   test(`${surface}: one or two failed reads say nothing; the third in a row is the room's one line; a good read clears it`, async ($: any, on: any) => {

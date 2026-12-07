@@ -2,12 +2,17 @@
 // requests, which name a pane by id. Pure: register.tsx writes the line, and only when it changed.
 import type { HubCard, HubTone } from '../types'
 import { isSame } from './kit/same'
+import { STALE_INVITE_MS } from './limits'
 import type { RoomView } from './state-types'
 import { agentWords } from './words-agent'
 
 export const HUB_PANE = 'transceiver'
 
 export type HubShown = { detail: string; tone: HubTone }
+
+// An invite nobody took for a week: the pane's list leaves it out, so the hub's count does too.
+export const isStaleInvite = (room: RoomView, now: number): boolean =>
+  room.kind === 'dm' && room.isWaiting && now - room.lastTs > STALE_INVITE_MS
 
 // "2 unread · 3 rooms" while something waits to be read (live, so the hub may lead with it), "3 oda" otherwise;
 // nothing to say before the first room.

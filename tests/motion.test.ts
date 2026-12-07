@@ -25,7 +25,7 @@ function syncs() {
 }
 
 // A pressed row is a still image under its button (kit/press.tsx); every other drawing is a frame.
-const svgsOf = async (ui: any) => (await ui.findAll({ type: 'Svg' })).filter((svg: any) => svg.props.isInteractive === true && !String(svg.props.alt).startsWith('Transceiver'))
+const svgsOf = async (ui: any) => (await ui.findAll({ type: 'Svg' })).filter((svg: any) => svg.props.isInteractive === true && !String(svg.props.alt).startsWith('Ekip mesajları'))
 const sources = async (ui: any): Promise<string[]> => (await svgsOf(ui)).map((svg: any) => svg.props.source as string)
 // The dot of a person here lately.
 const isRinging = (source: string): boolean => source.includes('class="f-ok here"')
