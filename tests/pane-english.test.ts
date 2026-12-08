@@ -36,11 +36,11 @@ type Shot = {
 }
 
 const SHOTS: Shot[] = [
-  { label: 'rooms', isBypass: true, sees: ['Team messages', '+ New', 'Projects', 'People', 'Settings', 'Connect your computers'] },
+  { label: 'rooms', isBypass: true, sees: ['Team messages', '+ New', 'Projects', 'People', 'Settings', 'Connect your computers'], desk: ['Open'] },
   { label: 'empty', rooms: [], syncs: {}, isBypass: true, sees: ['Connect your computers', 'Add a friend', 'I have a link'], desk: ['Project room'] },
   { label: 'connect', syncs: syncs({ isPending: true }), sees: ['Your messages are waiting. Allow this session once to send them.', 'Connect', 'Not now'] },
   { label: 'invite', rooms: [ROOMS.alperen, room({ id: 'ri', status: 'invited' }), { ...ROOMS.eliti, peers: [] }], isBypass: true, sees: ['Someone wants to message you', 'Accept', 'Decline'] },
-  { label: 'dm', isBypass: true, presses: ['open-ra'], sees: ['2 new messages', 'here · read 1m ago'], desk: ['Message Alperen...', 'TODAY'], term: ['today', '‹ rooms'] },
+  { label: 'dm', isBypass: true, presses: ['open-ra'], sees: ['2 new messages', 'here · read 1m ago'], desk: ['Message Alperen...', 'TODAY', '‹ Rooms'], term: ['today', '‹ rooms'] },
   { label: 'dm-waiting', syncs: syncs({ isPending: true }), presses: ['connect-later', 'open-ra'], sees: ['waiting for connection'] },
   {
     label: 'project', isBypass: true, presses: ['open-re'],
@@ -49,7 +49,7 @@ const SHOTS: Shot[] = [
     term: ['view diff', 'details', 'Alperen\'s AI asked · diff · answered · 0 tokens', 'Alperen\'s AI wanted .env · no access'],
   },
   { label: 'project-open', isBypass: true, presses: ['open-re', OPEN_DIFF], sees: ['3 files +41 -12'], desk: ['Answered on this machine', ' · 0 tokens', ' · 0.4s', 'Hide'], term: ['answered on this machine'] },
-  { label: 'project-info', isBypass: true, presses: ['open-re', 'info-re'], sees: ['This session\'s repo', 'Ask budget 0/10 today', 'Live mode off', 'Turn on'] },
+  { label: 'project-info', isBypass: true, presses: ['open-re', 'info-re'], sees: ['This session\'s repo', 'Ask budget 0/10 today', 'Live mode off', 'Change'] },
   { label: 'project-closed', isBypass: true, remote: ELSEWHERE, presses: ['open-re'], sees: ['The AIs are off: this session is in another repo.'] },
   { label: 'project-draft', isBypass: true, presses: ['open-re'], extra: DRAFT, sees: ['Alperen\'s AI is asking · waiting for your approval', 'Send', 'Cancel'] },
   { label: 'project-sheet', isBypass: true, presses: ['open-re', 'ask-more-re'], sees: ['Search text in the repo', 'Changes not saved yet'], desk: ['Ask Alperen\'s AI', '12 ready queries · 0 tokens', '10 a day'] },

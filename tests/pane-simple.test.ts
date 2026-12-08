@@ -67,6 +67,19 @@ for (const surface of SURFACES) {
     expect(await drawn(ui)).not.toContain('Kapı açık')
   })
 
+  // A desktop replays a press that woke a sleeping engine only onto a button with the same key and label.
+  test(`${surface}: the live switch says its state beside a button whose label never changes`, async ($: any, on: any) => {
+    const { ui } = await open($, on, { surface })
+    await ui.press({ key: 'open-re' })
+    await ui.press({ key: 'info-re' })
+    const labelOf = async (): Promise<unknown> => (await ui.findAll({ type: 'Button', key: 'live-re' }))[0]?.props.label
+    expect(await drawn(ui)).toContain('Canlı mod kapalı')
+    expect(await labelOf()).toBe('Değiştir')
+    await ui.press({ key: 'live-re' })
+    expect(await drawn(ui)).toContain('Canlı mod açık')
+    expect(await labelOf()).toBe('Değiştir')
+  })
+
   test(`${surface}: a closed gate is one line saying why, and "Neden?" opens the checks`, async ($: any, on: any) => {
     const { ui } = await open($, on, { surface, remote: ELSEWHERE })
     await ui.press({ key: 'open-re' })
@@ -206,7 +219,9 @@ test('desktop: a message waiting shows above the prompt, and writing a prompt br
   await startSession($, w, { surface: 'desktop', isBypass: true })
   const band = await $.ui.mount({ plugin: 'transceiver', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 80, hasSurvey: false }, viewport: { columns: 80, rows: 40, isFullscreen: false } })
   await w.clock.settle()
-  expect(await buttons(band, 'tx-band-open')).toBe(1)
+  const openers = await band.findAll({ type: 'Button', key: 'tx-band-open' })
+  expect(openers.map((b: any) => b.props.label)).toEqual(['Aç'])
+  expect(await drawn(band)).toContain('Alperen')
   expect(await buttons(band, 'tx-band-dismiss')).toBe(1)
   await $.classic.UserPromptSubmit({ prompt: 'x', source: 'sdk', permission_mode: 'default' })
   expect(w.store['tx.devices.session']).toEqual({ session: 'session-1', at: expect.any(Number) })
