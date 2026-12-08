@@ -3878,8 +3878,10 @@ async function publishPage(opts) {
   });
   const url = urlOf(out);
   if (out.deny !== undefined || out.isError === true || url === undefined) {
-    throw new Error(`room publish failed: ${(out.deny ?? out.text ?? "").split(`
-`)[0]}`);
+    const why = `room publish failed: ${(out.deny ?? out.text ?? "").split(`
+`)[0]}`;
+    opts.host.log(`transceiver: ${why}`);
+    throw new Error(why);
   }
   return url;
 }

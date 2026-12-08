@@ -274,6 +274,7 @@ test('a page whose rules were not stored is no room either, and the page left be
     const host = fakeHost(artifactsOf({ mcp: s.mcp, tool: noTool }))
     await expect(createRoom({ host, kind: 'dm', consent: SAID })).rejects.toThrow(`room publish failed: the page ${PAGE.url} was made but its database rules were not stored`)
     expect(s.calls.map(c => c.tool)).toEqual(['publish_version', 'declare_capabilities'])
+    expect(host.logs.at(-1)).toContain(PAGE.url)
   }
 })
 

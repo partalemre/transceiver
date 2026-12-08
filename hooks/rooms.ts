@@ -106,7 +106,10 @@ async function publishPage(opts: { host: Host; file: string; title: string; html
   })
   const url = urlOf(out)
   if (out.deny !== undefined || out.isError === true || url === undefined) {
-    throw new Error(`room publish failed: ${(out.deny ?? out.text ?? '').split('\n')[0]}`)
+    const why = `room publish failed: ${(out.deny ?? out.text ?? '').split('\n')[0]}`
+    // The pane shows one fixed sentence for this; a page left half made is named here.
+    opts.host.log(`transceiver: ${why}`)
+    throw new Error(why)
   }
   return url
 }
