@@ -1,4 +1,5 @@
-import { setConnected } from './connection'
+import { NoArtifacts } from './artdb'
+import { setConnected, waitingText } from './connection'
 import { parseArtifactUrls } from './dbtext'
 import type { CallResult, Host } from './host'
 import { NOT_ROOM_RETRY_MS, PROTOCOL_VERSION, SHARED_LIST_LIMIT, TITLE_PREFIX } from './limits'
@@ -16,7 +17,7 @@ export const noArtifactTools = (): string => stepWords().noArtifactTools
 
 export function failText(err: unknown, fallback: string): string {
   const text = err instanceof Error ? err.message : String(err)
-  return /no tool named "Artifact/.test(text) ? noArtifactTools() : fallback
+  return err instanceof NoArtifacts || /no tool named "Artifact/.test(text) ? noArtifactTools() : fallback
 }
 export type Peer = { uid: string; gh?: string; isGhConfirmed: boolean }
 // A room is one mailbox per member, each owned by that member. `url` is this person's own mailbox, the only one
@@ -77,10 +78,14 @@ async function pageFiles(host: Host, id: string): Promise<{ file: string; dir?: 
 
 async function publishFrom(opts: { host: Host; id: string; title: string; kind: RoomKind; consent?: string }): Promise<string> {
   const { host } = opts
+  // The artifact server asks nobody (the built-in tool asked the person): a page is made only on their own command
+  // or press (`consent`), or in a session they already connected.
+  if (opts.consent === undefined && !host.isConnected()) throw new Error(`room publish failed: ${waitingText()}`)
   const page = await pageFiles(host, opts.id)
-  await host.writeFile(page.file, roomPageHtml({ title: opts.title, isDevices: opts.kind === 'devices' }))
+  const html = roomPageHtml({ title: opts.title, isDevices: opts.kind === 'devices' })
+  await host.writeFile(page.file, html)
   try {
-    return await publishPage({ host, file: page.file, consent: opts.consent })
+    return await publishPage({ host, file: page.file, title: opts.title, html, consent: opts.consent })
   } finally {
     await host.remove(page.file).catch(() => undefined)
     if (page.dir !== undefined) await host.remove(page.dir).catch(() => undefined)
@@ -92,9 +97,10 @@ function urlOf(out: CallResult): string | undefined {
   return parseArtifactUrls(typeof structured === 'string' ? structured : '')[0] ?? parseArtifactUrls(out.text ?? '')[0]
 }
 
-async function publishPage(opts: { host: Host; file: string; consent?: string }): Promise<string> {
+// The built-in tool reads the page from `file_path`; the artifact server (artdb.ts) takes `title` and `content`.
+async function publishPage(opts: { host: Host; file: string; title: string; html: string; consent?: string }): Promise<string> {
   const out = await opts.host.tool({
-    tool: 'Artifact', action: 'publish', file_path: opts.file, icon: 'radio',
+    tool: 'Artifact', action: 'publish', file_path: opts.file, title: opts.title, content: opts.html, icon: 'radio',
     description: stepWords().pageDescription, capabilities: ROOM_CAPABILITIES,
     ...(opts.consent === undefined ? {} : { consent: opts.consent }),
   })
