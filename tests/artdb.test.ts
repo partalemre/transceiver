@@ -105,10 +105,10 @@ test('the relay runs on the server as it did on the tool: own id, send, read bac
   expect((await relay.since(ME, 10)).map(m => m.id)).toEqual([B])
   expect((await relay.heads()).map(h => [h.uid, h.head.head, h.version])).toEqual([[ME, B, 2]])
   expect(relay.usage()).toBe(3)
-  expect(s.calls.find(c => c.tool === 'db_write')?.args).toEqual({
-    slug: URL,
-    ops: [{ op: 'set', path: `${paths.msgs(ME)}/${A}`, data: msg(A, 10) }, { op: 'set', path: `${paths.heads}/${ME}`, data: first.head }],
-  })
+  // What is written is sealed (seal.ts); where it goes, and that a new document carries no pin, is the server's part.
+  const write = s.calls.find(c => c.tool === 'db_write')?.args as { slug: string; ops: Array<Record<string, unknown>> }
+  expect(write.slug).toBe(URL)
+  expect(write.ops.map(o => [o.op, o.path, 'ifVersion' in o])).toEqual([['set', `${paths.msgs(ME)}/${A}`, false], ['set', `${paths.heads}/${ME}`, false]])
 })
 
 test('a message sent twice is stored once, a stale pin is merged, and a claim is won once', async () => {
