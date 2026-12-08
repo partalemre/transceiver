@@ -48,7 +48,7 @@ const SHOTS: Shot[] = [
     desk: ['View diff', 'ask Alperen\'s AI', 'Message the room...', 'Details', 'Alperen\'s AI asked', 'Changes not saved yet', 'Not answered: no access'],
     term: ['view diff', 'details', 'Alperen\'s AI asked · diff · answered · 0 tokens', 'Alperen\'s AI wanted .env · no access'],
   },
-  { label: 'project-open', isBypass: true, presses: ['open-re', OPEN_DIFF], sees: ['3 files +41 -12'], desk: ['Answered on this machine', ' · 0 tokens', ' · 0.4s', 'Hide'], term: ['answered on this machine'] },
+  { label: 'project-open', isBypass: true, presses: ['open-re', OPEN_DIFF], sees: ['3 files +41 -12'], desk: ['Answered on this machine', ' · 0 tokens', ' · 0.4s', '▾'], term: ['answered on this machine'] },
   { label: 'project-info', isBypass: true, presses: ['open-re', 'info-re'], sees: ['This session\'s repo', 'Ask budget 0/10 today', 'Live mode off', 'Change'] },
   { label: 'project-closed', isBypass: true, remote: ELSEWHERE, presses: ['open-re'], sees: ['The AIs are off: this session is in another repo.'] },
   { label: 'project-draft', isBypass: true, presses: ['open-re'], extra: DRAFT, sees: ['Alperen\'s AI is asking · waiting for your approval', 'Send', 'Cancel'] },

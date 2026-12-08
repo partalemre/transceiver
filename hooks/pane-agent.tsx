@@ -5,7 +5,7 @@ import type { RenderElement } from 'claude-code'
 
 import { compactOf, FIRST_ROWS, type Compact } from './answers'
 import { ANSWER_PREVIEW_LINES } from './limits'
-import { SvgOf, type Ctx } from './pane-kit'
+import { Fold, SvgOf, type Ctx } from './pane-kit'
 import { StateText } from './pane-state'
 import { specOf } from './query-menu'
 import { txPic, type TxOutcome } from './sig-tx'
@@ -34,11 +34,8 @@ function clipLines(text: string, isOpen: boolean): string {
 // How many of a search's or a list's rows hide behind "Show all".
 const hiddenOf = (c: Compact): number => (c.kind === 'hits' || c.kind === 'list' ? Math.max(0, c.count - FIRST_ROWS) : 0)
 
-function Toggle(ctx: Ctx, o: { key: string; id: string; open: string; closed: string }): RenderElement {
-  const { Button } = ctx.ui
-  const isOpen = ctx.model.expanded.includes(o.id)
-  return <Button key={o.key} label={isOpen ? o.open : o.closed} plain onPress={() => ctx.on.toggleExpanded(o.id)} />
-}
+const Toggle = (ctx: Ctx, o: { key: string; id: string; label: string }): RenderElement =>
+  Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.expanded.includes(o.id), onPress: () => ctx.on.toggleExpanded(o.id) })
 
 // The compact answer (a stat, counts, the first hits), then "Show all" for the whole text.
 function AnswerBody(ctx: Ctx, o: { tx: Tx; body: string }): RenderElement[] {
@@ -51,7 +48,7 @@ function AnswerBody(ctx: Ctx, o: { tx: Tx; body: string }): RenderElement[] {
   const w = chatWords()
   const hidden = hiddenOf(c)
   const more = hidden === 0 ? '' : w.moreHidden({ n: hidden, isHits: c.kind === 'hits' })
-  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, open: w.hide, closed: w.showAll })
+  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, label: w.showAll })
   const row = <Box key="more" flexDirection="row" gap={1} alignItems="center">{more === '' ? null : <Text {...ctx.look.loText}>{more}</Text>}{toggle}</Box>
   return [<Text key="compact" color={ctx.look.hi} wrap="wrap">{compactText(c)}</Text>, row, ...(isFull ? [full] : [])]
 }
@@ -96,7 +93,7 @@ export function TxLine(ctx: Ctx, tx: Tx): RenderElement {
     asker: { label: chatWords().aiAsked(agentOf(tx.query)), name: tx.query?.authorName ?? '', isAgent: true },
   })
   const isOpen = end.outcome === 'answered' && ctx.model.expanded.includes(tx.id)
-  const toggle = end.outcome === 'answered' ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, open: chatWords().hide, closed: viewLabel(tx) }) : null
+  const toggle = end.outcome === 'answered' ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, label: viewLabel(tx) }) : null
   return (
     <Box key={`tx-${tx.id}`} flexDirection="column" gap={isOpen ? 1 : 0}>
       {SvgOf(ctx, pic, `tx-pic-${tx.id}`)}

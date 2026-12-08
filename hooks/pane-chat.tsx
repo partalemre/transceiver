@@ -12,7 +12,7 @@ import { BridgeHead } from './pane-bridge'
 import { Run } from './pane-bubble'
 import { ErrorCard, GhCard, ShareCard } from './pane-cards'
 import { Composer } from './pane-compose'
-import { isHere, isText, Meta, SvgOf, type Ctx } from './pane-kit'
+import { Fold, isHere, isText, Meta, SvgOf, type Ctx } from './pane-kit'
 import { StateText } from './pane-state'
 import { Sentence, Title } from './pane-type'
 import { chatHeadPic } from './sig-head'
@@ -27,8 +27,8 @@ import { paneWords } from './words-pane'
 
 // A room that is not a person yet: a project's branch, the computers, a friend still awaited.
 const MARK_OF: Record<RoomView['kind'], string> = { project: 'branch', devices: 'laptop', dm: 'clock' }
-// Room the native "Details" press takes beside the head.
-const DETAILS_PX = 96
+// Room the native "Details" press and its open/closed mark take beside the head.
+const DETAILS_PX = 112
 // Room the native "Why?" and "Connect" presses take beside their line.
 const WHY_PX = 80
 const CONNECT_PX = 110
@@ -51,8 +51,7 @@ function headPic(ctx: Ctx, room: RoomView) {
 function ChatHead(ctx: Ctx, room: RoomView): RenderElement {
   const { Box, Button } = ctx.ui
   const drawing = SvgOf(ctx, headPic(ctx, room), `head-pic-${room.id}`)
-  const label = ctx.model.isInfoOpen ? chatWords().close : chatWords().details
-  const info = room.kind === 'project' ? <Button key={`info-${room.id}`} label={label} plain dimColor onPress={() => ctx.on.toggleInfo(room.id)} /> : null
+  const info = room.kind === 'project' ? Fold(ctx, { key: `info-${room.id}`, label: chatWords().details, isOpen: ctx.model.isInfoOpen, isDim: true, onPress: () => ctx.on.toggleInfo(room.id) }) : null
   if (ctx.isWide) return <Box key="chat-head" flexDirection="row" alignItems="center">{drawing}<Box flexGrow={1} />{info}</Box>
   return (
     <Box key="chat-head" flexDirection="column">

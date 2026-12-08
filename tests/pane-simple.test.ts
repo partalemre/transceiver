@@ -144,7 +144,7 @@ for (const surface of SURFACES) {
     expect(await drawn(ui)).not.toContain(answer)
   })
 
-  test(`${surface}: "Linkim var" opens the link field in place and "Vazgeç" closes it`, async ($: any, on: any) => {
+  test(`${surface}: "Linkim var" opens the link field in place and a second press closes it`, async ($: any, on: any) => {
     const { ui } = await open($, on, { surface, rooms: [], syncs: {} })
     expect(await inputs(ui, 'join-link')).toBe(0)
     await ui.press({ key: 'open-join' })
@@ -210,6 +210,48 @@ test('desktop: one press connects this computer, and its room says what is left 
   expect(await buttons(ui, 'bridge-connect')).toBe(0)
   expect((w.store['tx.rooms'] as RoomRecord[])[0]?.kind).toBe('devices')
   expect(w.store['tx.devices.session']).toEqual({ session: 'session-1', at: expect.any(Number) })
+})
+
+// A desktop replays a press that woke a sleeping engine only onto a button with the same key and label (MODZ
+// DESIGN.md §0.5b): open or closed is said beside the button, never in it.
+type Labels = Record<string, string>
+function labelsOf(node: any, out: Labels = {}): Labels {
+  if (node === null || typeof node !== 'object') return out
+  if (node.type === 'Button' && typeof node.props?.key === 'string') out[node.props.key] = String(node.props.label)
+  for (const child of node.children ?? []) labelsOf(child, out)
+  return out
+}
+
+// Presses each key in turn; a button seen before must still say what it said.
+async function pressAll(ui: any, keys: string[]): Promise<Labels> {
+  const seen: Labels = {}
+  const look = async (): Promise<void> => {
+    for (const [key, label] of Object.entries(labelsOf(await ui.drawn()))) {
+      expect(`${key}: ${label}`).toBe(`${key}: ${seen[key] ?? label}`)
+      seen[key] = label
+    }
+  }
+  await look()
+  for (const key of keys) {
+    await ui.press({ key })
+    await look()
+  }
+  return seen
+}
+
+test('desktop: opening and closing details, the live switch, an answer, the ask sheet and a setting changes no button label', async ($: any, on: any) => {
+  const { ui } = await open($, on, { surface: 'desktop' })
+  const inRoom = await pressAll(ui, ['open-re', 'info-re', 'live-re', 'info-re', `open-tx-${DIFF}`, `open-tx-${DIFF}`, 'ask-more-re', 'ask-more-re'])
+  expect(inRoom['info-re']).toBe('Ayrıntılar')
+  await ui.press({ key: 'back' })
+  await ui.press({ key: 'open-settings' })
+  const setting = Object.keys(labelsOf(await ui.drawn())).find(key => key.startsWith('set-')) ?? ''
+  expect((await pressAll(ui, [setting, setting]))[setting]).toBe('Değiştir')
+})
+
+test('desktop: the empty page\'s link field opens and closes under one unchanged label', async ($: any, on: any) => {
+  const { ui } = await open($, on, { surface: 'desktop', rooms: [], syncs: {} })
+  expect((await pressAll(ui, ['open-join', 'open-join']))['open-join']).toBe('Linkim var')
 })
 
 test('desktop: a message waiting shows above the prompt, and writing a prompt brings the bridge to this session', async ($: any, on: any) => {

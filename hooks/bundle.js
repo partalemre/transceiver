@@ -5152,6 +5152,7 @@ const EN$5 = {
   done: "Done",
   unseenTitle: "Your friend hasn't read this mailbox yet",
   unseenBody: "Open the link on claude.ai, add their email under Share, then send them the link. They paste it into “I have a link” in Transceiver.",
+  change: "Change",
   close: "Close",
   rooms: "‹ Rooms",
   newChat: "New chat",
@@ -5166,8 +5167,6 @@ const EN$5 = {
   toasts: { title: "Notifications", on: "New messages show in the corner while the pane is closed.", off: "Off: new messages show only here." },
   sound: { title: "Sound", on: "A soft sound plays for a new message.", off: "Off: new messages are silent." },
   statusLine: { title: "Status line", on: "The unread count sits under the prompt.", off: "Off: nothing shows under the prompt." },
-  turnOff: "Turn off",
-  turnOn: "Turn on",
   thisSession: "This session",
   connected: "Connected: messages are sent.",
   readOnly: (waiting) => `Reading, not writing: ${waiting}.`,
@@ -5180,7 +5179,6 @@ const EN$5 = {
   howSharing: "How sharing works",
   emptyTitle: "Message your friends from here",
   emptyBody: "Add a friend. Once they accept, you talk without leaving Claude.",
-  cancel: "Cancel",
   boxBlocked: "mailbox not shared with you yet",
   troubled: { down: "can't be reached, will retry", gone: "its page wasn't found", away: "can't be reached from this chat" },
   acceptsSoon: "You talk here once your friend accepts",
@@ -5235,6 +5233,7 @@ const TR$5 = {
   done: "Tamam",
   unseenTitle: "Arkadaşın mesaj kutunu henüz açmadı",
   unseenBody: "Linki claude.ai’de aç, Paylaş’tan onun e-postasını ekle, sonra linki ona gönder. O da Ekip mesajları’nda “Linkim var”a yapıştırır.",
+  change: "Değiştir",
   close: "Kapat",
   rooms: "‹ Odalar",
   newChat: "Yeni sohbet",
@@ -5249,8 +5248,6 @@ const TR$5 = {
   toasts: { title: "Bildirimler", on: "Bu sayfa kapalıyken yeni mesajlar ekranın köşesinde görünür.", off: "Kapalı: yeni mesajlar yalnızca burada görünür." },
   sound: { title: "Ses", on: "Yeni mesajda yumuşak bir ses çalar.", off: "Kapalı: yeni mesajlar sessiz gelir." },
   statusLine: { title: "Durum satırı", on: "Okunmamış mesaj sayısı, yazı yazdığın kutunun altında durur.", off: "Kapalı: yazı yazdığın kutunun altında bir şey yazmaz." },
-  turnOff: "Kapat",
-  turnOn: "Aç",
   thisSession: "Bu oturum",
   connected: "Bağlı: mesajlar gönderiliyor.",
   readOnly: (waiting) => `Okuyor, yazmıyor: ${waiting}.`,
@@ -5263,7 +5260,6 @@ const TR$5 = {
   howSharing: "Nasıl paylaşılır",
   emptyTitle: "Arkadaşlarınla buradan yazış",
   emptyBody: "Bir arkadaşını ekle; o kabul edince Claude'dan çıkmadan yazışırsınız.",
-  cancel: "Vazgeç",
   boxBlocked: "mesaj kutusu henüz seninle paylaşılmadı",
   troubled: { down: "ulaşılamıyor, yeniden denenecek", gone: "sayfası bulunamadı", away: "bu sohbetten ulaşılamıyor" },
   acceptsSoon: "Arkadaşın kabul edince burada yazışırsınız",
@@ -6520,6 +6516,22 @@ function GlyphPic(ctx, o) {
   return SvgOf(ctx, sigPic(part), o.key) ?? h(Text, {
     key: o.key
   }, " ");
+}
+function Fold(ctx, o) {
+  const { Box, Button, Text } = ctx.ui;
+  return h(Box, {
+    key: `${o.key}-fold`,
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
+    key: o.key,
+    label: o.label,
+    plain: true,
+    ...o.isDim === true ? { dimColor: true } : {},
+    onPress: o.onPress
+  }), h(Text, {
+    ...ctx.look.loText
+  }, o.isOpen ? "▾" : "▸"));
 }
 function Meta(ctx, text, key) {
   const { Text } = ctx.ui;
@@ -8903,7 +8915,6 @@ function noticeOf(room) {
 }
 
 const EN$1 = {
-  close: "Close",
   details: "Details",
   why: "Why?",
   newMessages: (n) => countOf$1(n, { one: "new message", many: "new messages" }),
@@ -8964,7 +8975,6 @@ const EN$1 = {
   thisMachineLower: "answered on this machine"
 };
 const TR$1 = {
-  close: "Kapat",
   details: "Ayrıntılar",
   why: "Neden?",
   newMessages: (n) => `${n} yeni mesaj`,
@@ -9623,16 +9633,7 @@ function clipLines(text, isOpen) {
 ${chatWords().moreLines(lines.length - ANSWER_PREVIEW_LINES)}`;
 }
 const hiddenOf = (c) => c.kind === "hits" || c.kind === "list" ? Math.max(0, c.count - FIRST_ROWS) : 0;
-function Toggle(ctx, o) {
-  const { Button } = ctx.ui;
-  const isOpen = ctx.model.expanded.includes(o.id);
-  return h(Button, {
-    key: o.key,
-    label: isOpen ? o.open : o.closed,
-    plain: true,
-    onPress: () => ctx.on.toggleExpanded(o.id)
-  });
-}
+const Toggle = (ctx, o) => Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.expanded.includes(o.id), onPress: () => ctx.on.toggleExpanded(o.id) });
 function AnswerBody(ctx, o) {
   const { Box, Text } = ctx.ui;
   const fullId = fullIdOf(o.tx.id);
@@ -9648,7 +9649,7 @@ function AnswerBody(ctx, o) {
   const w = chatWords();
   const hidden = hiddenOf(c);
   const more = hidden === 0 ? "" : w.moreHidden({ n: hidden, isHits: c.kind === "hits" });
-  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, open: w.hide, closed: w.showAll });
+  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, label: w.showAll });
   const row = h(Box, {
     key: "more",
     flexDirection: "row",
@@ -9708,7 +9709,7 @@ function TxLine(ctx, tx) {
     asker: { label: chatWords().aiAsked(agentOf(tx.query)), name: tx.query?.authorName ?? "", isAgent: true }
   });
   const isOpen = end.outcome === "answered" && ctx.model.expanded.includes(tx.id);
-  const toggle = end.outcome === "answered" ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, open: chatWords().hide, closed: viewLabel(tx) }) : null;
+  const toggle = end.outcome === "answered" ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, label: viewLabel(tx) }) : null;
   return h(Box, {
     key: `tx-${tx.id}`,
     flexDirection: "column",
@@ -10074,18 +10075,13 @@ function placeholderOf(room, mode) {
 }
 const canAskAgents = (room) => room.kind === "project" && room.peerName !== undefined;
 function AskButton(ctx, room) {
-  const { Box, Button } = ctx.ui;
+  const { Box } = ctx.ui;
   return h(Box, {
     key: "ask-more",
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 0
-  }, GlyphPic(ctx, { glyph: "star", paint: "edit", key: "ask-more-star" }), h(Button, {
-    key: `ask-more-${room.id}`,
-    label: ctx.model.isSheetOpen ? chatWords().close : chatWords().askAgent(room.peerName),
-    plain: true,
-    onPress: () => ctx.on.toggleSheet(room.id)
-  }));
+  }, GlyphPic(ctx, { glyph: "star", paint: "edit", key: "ask-more-star" }), Fold(ctx, { key: `ask-more-${room.id}`, label: chatWords().askAgent(room.peerName), isOpen: ctx.model.isSheetOpen, onPress: () => ctx.on.toggleSheet(room.id) }));
 }
 function Cell(ctx, o) {
   const { Box, Button, Text } = ctx.ui;
@@ -10642,7 +10638,7 @@ function TermChat(ctx, room) {
 }
 
 const MARK_OF = { project: "branch", devices: "laptop", dm: "clock" };
-const DETAILS_PX = 96;
+const DETAILS_PX = 112;
 const WHY_PX = 80;
 const CONNECT_PX = 110;
 function headPic(ctx, room) {
@@ -10663,14 +10659,7 @@ function headPic(ctx, room) {
 function ChatHead(ctx, room) {
   const { Box, Button } = ctx.ui;
   const drawing = SvgOf(ctx, headPic(ctx, room), `head-pic-${room.id}`);
-  const label = ctx.model.isInfoOpen ? chatWords().close : chatWords().details;
-  const info = room.kind === "project" ? h(Button, {
-    key: `info-${room.id}`,
-    label,
-    plain: true,
-    dimColor: true,
-    onPress: () => ctx.on.toggleInfo(room.id)
-  }) : null;
+  const info = room.kind === "project" ? Fold(ctx, { key: `info-${room.id}`, label: chatWords().details, isOpen: ctx.model.isInfoOpen, isDim: true, onPress: () => ctx.on.toggleInfo(room.id) }) : null;
   if (ctx.isWide)
     return h(Box, {
       key: "chat-head",
@@ -10924,7 +10913,7 @@ function ToggleRow(ctx, t) {
   const button = h(Button, {
     key: `set-${t.key}`,
     variant: "secondary",
-    label: isOn ? paneWords().turnOff : paneWords().turnOn,
+    label: paneWords().change,
     onPress: () => ctx.on.toggleSetting(t.key)
   });
   return Row(ctx, { key: `toggle-${t.key}`, mark, title: t.title, sub: isOn ? t.on : t.off, button });
@@ -10962,16 +10951,7 @@ function SettingsView(ctx) {
   }, Title(ctx, { key: "help-title", text: w.howSharing }), w.help.map((text, i) => Sentence(ctx, { key: `help-${i}`, text, paint: "lo" }))));
 }
 
-function FormButton(ctx, o) {
-  const { Button } = ctx.ui;
-  const isOpen = ctx.model.emptyForm === o.form;
-  return h(Button, {
-    key: o.key,
-    label: isOpen ? paneWords().cancel : o.label,
-    plain: true,
-    onPress: () => ctx.on.toggleForm(o.form)
-  });
-}
+const FormButton = (ctx, o) => Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.emptyForm === o.form, onPress: () => ctx.on.toggleForm(o.form) });
 function OpenField(ctx) {
   if (!("Input" in ctx.ui))
     return null;

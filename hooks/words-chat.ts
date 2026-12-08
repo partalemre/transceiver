@@ -5,7 +5,6 @@ import { dative, genitive, possessive } from './tr'
 import { countOf } from './words-count'
 
 const EN = {
-  close: 'Close',
   details: 'Details',
   why: 'Why?',
   newMessages: (n: number) => countOf(n, { one: 'new message', many: 'new messages' }),
@@ -68,7 +67,6 @@ const EN = {
 }
 
 const TR: typeof EN = {
-  close: 'Kapat',
   details: 'Ayrıntılar',
   why: 'Neden?',
   newMessages: n => `${n} yeni mesaj`,
