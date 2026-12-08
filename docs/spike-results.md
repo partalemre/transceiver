@@ -97,5 +97,49 @@ one text block holding that JSON, with `isError: true` on a refusal; `not found`
 `isError: true`.
 
 Not measured: a document too large for one answer (`nextCursor` on `db_get`; a list marks such a row `tooLarge`
-and carries no data, so artdb.ts leaves it out), and publishing a page. A new mailbox therefore cannot be
-published where only the server exists; it fails with one plain sentence.
+and carries no data, so artdb.ts leaves it out).
+
+## Publishing a page (measured 2026-12-08, desktop engine 2.1.335)
+
+Through `$.mcp.call('claude-artifacts', …)` from a one-file probe mod in a real desktop session, no prompt on any
+call. One private test page was made for it in the owner's account, with the real room page (`roomPageHtml`) as
+its content; ids below are shortened.
+
+The old tool took the page and its capabilities in one call. The server takes two: the page, then the declaration
+against the version the publish answered.
+
+- `publish_version {title, icon, content}` (no `slug`: a new page) → two text blocks. The first is JSON:
+  `{"contract":"0.0.0","history":["<version>"],"icon":"Dispatch","read":"owner","seq":1,"slug":"<uuid>","title":…,"updated_at":…,"url":"https://claude.ai/artifact/<short id>","version":"<digits>-<hex>","wake":{…}, …}`.
+  The second says this session now watches the page: a comment its owner sends to Claude there reaches the
+  session. The page is private (`read: "owner"`). `icon: "radio"` is stored as `Dispatch`. A page that starts with
+  `<title>`, as the room page does, is taken; no doctype is asked for. `url` is what the relay keeps
+  (`parseArtifactUrls` reads it); `slug` and `version` are what the declaration needs.
+- Before a declaration the page has no database: `db_whoami` → `isError`,
+  `{"error":{"code":"not_declared","message":"this artifact has no database: the published version of its page that the user sees does not declare one. …","status":404}}`,
+  and `read_declaration {slug}` → `{"capabilities":{},"contract":"0.0.0","read":"owner","slug":…,"version":…}`
+  (`slug` takes the url here too).
+- `declare_capabilities {slug, base_version, capabilities}` with `ROOM_CAPABILITIES` as they are → one JSON block:
+  `{"appliedOver":"<old version>","capabilities":{"db":{"rules":[{"path":"","read":"view","write":"owner"}]},"user":{"scopes":["profile"]}},"contract":"0.2.107","history":[…],"read":"owner","seq":2,"slug":…,"url":…,"version":"<new version>","warnings":["… pages that use the database get no automatic screenshot …"]}`.
+  It is a publish of its own: the version moves and the contract goes from `0.0.0` to the current one.
+- After it: `read_declaration` shows the same capabilities; `db_rules_get {slug}` → a summary
+  `{"notice":…,"count":1,"version":…}` and `{"path":"","read":"view","write":"owner"}` inside the tag;
+  `db_whoami` → `{"id":"u_…","role":"owner"}`; a `db_write` set, a `db_get` and a pinned delete in `probe/` all
+  went through at once (the collection was left empty).
+- `get_artifact {slug}` → `{"contract":…,"icon":…,"link_fails_for":"everyone but the user","read":"owner","slug":…,"title":…,"url":…,"version":…}`.
+
+Refusals, each one text block with `isError: true`:
+
+- a stale `base_version` on `declare_capabilities` →
+  `declare_capabilities failed (HTTP 409): {"conflict":true,"error":"Nothing was published: base_version is not the live version, …","live":"<version>","liveEntry":"publish"}`
+- a slug that does not exist: `publish_version` (with `slug`) → `publish_version failed (HTTP 404): not found`;
+  `read_declaration`, `declare_capabilities` and `db_rules_get` → `not found`; `get_artifact` → `not found. If this
+  is a public artifact from another organization, …`.
+
+`hooks/artdb.ts` answers the relay's `Artifact publish` from these two calls, in the old tool's wording
+(`Published at <url>`, `result.url`). A page whose declaration is refused, or comes back without `db`, is reported
+as not published and its url is named, since it would be a page with no database. Where the server is absent the
+built-in tool still publishes from `file_path`.
+
+Not measured: what the server answers to content it refuses (text that is not HTML), `unwatch`, and a publish
+while the person is signed out. The probe mod stops answering once its link under `~/.claude/skills` is removed,
+so the link stayed for the minute the calls took.

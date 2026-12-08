@@ -164,12 +164,27 @@ async function list(mcp: McpCall, input: Json): Promise<CallResult> {
   return { text: '', result: { artifacts } }
 }
 
-// shortcut: a new mailbox cannot be published through the server yet (its publish call was never measured, and
-// measuring it leaves a page in the person's account); port it once they agree to one test page.
-const NO_PUBLISH = 'publishing a new room page is not supported in this app version yet'
+// A new mailbox. The old tool took the page and what it may use in one call; the server takes the page, then the
+// declaration (the database's rules, the names) against the version it just made, and answers with what it stored.
+// Until the rules are stored the page has no database at all, so such a page does not count as published: the
+// answer names what was left behind.
+// shortcut: the server also starts this session's watch on the page (the owner's own comments to Claude there would
+// reach the session); `unwatch` was not measured, call it here if that ever shows up.
+async function publish(mcp: McpCall, input: Json): Promise<CallResult> {
+  const page = await mcp('publish_version', { title: input.title, icon: input.icon, content: input.content })
+  const made = asJson(textsOf(page)[0] ?? '')
+  if (page.isError || typeof made.slug !== 'string' || typeof made.url !== 'string') return failed(textsOf(page)[0] ?? '')
+  const declared = await mcp('declare_capabilities', { slug: made.slug, base_version: made.version, capabilities: input.capabilities })
+    .catch((err: unknown): McpResult => ({ content: [{ type: 'text', text: String(err) }], isError: true }))
+  const stored = asJson(textsOf(declared)[0] ?? '').capabilities
+  if (declared.isError || !isObj(stored) || !isObj(stored.db)) {
+    return failed(`the page ${made.url} was made but its database rules were not stored, it can be deleted: ${(textsOf(declared)[0] ?? '').slice(0, 200)}`)
+  }
+  return { text: `Published at ${made.url}`, result: { url: made.url } }
+}
 
 function answer(mcp: McpCall, input: Json): Promise<CallResult> {
-  if (input.tool === 'Artifact') return list(mcp, input)
+  if (input.tool === 'Artifact') return input.action === 'publish' ? publish(mcp, input) : list(mcp, input)
   const action = String(input.action)
   if (action === 'profiles') return profiles(mcp, input)
   if (action === 'set' || action === 'batch') return write(mcp, input)
@@ -181,18 +196,18 @@ function answer(mcp: McpCall, input: Json): Promise<CallResult> {
 
 const says = (err: unknown, what: RegExp): boolean => err instanceof Error && what.test(err.message)
 
+// What only the server's publish takes: the built-in tool reads the page from `file_path`.
+const forBuiltIn = (input: Json): Json => Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'title' && key !== 'content'))
+
 // The server first. Where calling it throws, the built-in tools answer if the session has them (a terminal). With
 // neither: NoArtifacts when the server is simply not there, else the server's own failure.
 export function artifactsOf(reach: Reach): (input: Record<string, unknown>) => Promise<CallResult> {
   return async input => {
-    if (input.tool === 'Artifact' && input.action !== 'list') {
-      return reach.tool(input).catch(err => { if (says(err, NO_TOOL)) return failed(NO_PUBLISH); throw err })
-    }
     try {
       return await answer(reach.mcp, input)
     } catch (fromServer) {
       try {
-        return await reach.tool(input)
+        return await reach.tool(input.action === 'publish' ? forBuiltIn(input) : input)
       } catch (err) {
         if (!says(err, NO_TOOL)) throw err
         throw says(fromServer, NO_SERVER) ? new NoArtifacts({ cause: fromServer }) : fromServer

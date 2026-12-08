@@ -3359,10 +3359,21 @@ async function list(mcp, input) {
   const artifacts = (Array.isArray(rows) ? rows : []).filter((a) => a.rel === wanted).map((a) => ({ title: a.title, url: a.url }));
   return { text: "", result: { artifacts } };
 }
-const NO_PUBLISH = "publishing a new room page is not supported in this app version yet";
+async function publish(mcp, input) {
+  const page = await mcp("publish_version", { title: input.title, icon: input.icon, content: input.content });
+  const made = asJson(textsOf(page)[0] ?? "");
+  if (page.isError || typeof made.slug !== "string" || typeof made.url !== "string")
+    return failed(textsOf(page)[0] ?? "");
+  const declared = await mcp("declare_capabilities", { slug: made.slug, base_version: made.version, capabilities: input.capabilities }).catch((err) => ({ content: [{ type: "text", text: String(err) }], isError: true }));
+  const stored = asJson(textsOf(declared)[0] ?? "").capabilities;
+  if (declared.isError || !isObj$1(stored) || !isObj$1(stored.db)) {
+    return failed(`the page ${made.url} was made but its database rules were not stored, it can be deleted: ${(textsOf(declared)[0] ?? "").slice(0, 200)}`);
+  }
+  return { text: `Published at ${made.url}`, result: { url: made.url } };
+}
 function answer(mcp, input) {
   if (input.tool === "Artifact")
-    return list(mcp, input);
+    return input.action === "publish" ? publish(mcp, input) : list(mcp, input);
   const action = String(input.action);
   if (action === "profiles")
     return profiles(mcp, input);
@@ -3377,20 +3388,14 @@ function answer(mcp, input) {
   return Promise.resolve(failed("unsupported"));
 }
 const says = (err, what) => err instanceof Error && what.test(err.message);
+const forBuiltIn = (input) => Object.fromEntries(Object.entries(input).filter(([key]) => key !== "title" && key !== "content"));
 function artifactsOf(reach) {
   return async (input) => {
-    if (input.tool === "Artifact" && input.action !== "list") {
-      return reach.tool(input).catch((err) => {
-        if (says(err, NO_TOOL))
-          return failed(NO_PUBLISH);
-        throw err;
-      });
-    }
     try {
       return await answer(reach.mcp, input);
     } catch (fromServer) {
       try {
-        return await reach.tool(input);
+        return await reach.tool(input.action === "publish" ? forBuiltIn(input) : input);
       } catch (err) {
         if (!says(err, NO_TOOL))
           throw err;
@@ -3803,7 +3808,7 @@ const stepWords = () => pick({ en: EN$7, tr: TR$7 });
 const noArtifactTools = () => stepWords().noArtifactTools;
 function failText(err, fallback) {
   const text = err instanceof Error ? err.message : String(err);
-  return /no tool named "Artifact/.test(text) ? noArtifactTools() : fallback;
+  return err instanceof NoArtifacts || /no tool named "Artifact/.test(text) ? noArtifactTools() : fallback;
 }
 const ROOMS_KEY = "tx.rooms";
 const SETTINGS_KEY = "tx.settings";
@@ -3838,10 +3843,13 @@ async function pageFiles(host, id) {
 }
 async function publishFrom(opts) {
   const { host } = opts;
+  if (opts.consent === undefined && !host.isConnected())
+    throw new Error(`room publish failed: ${waitingText()}`);
   const page = await pageFiles(host, opts.id);
-  await host.writeFile(page.file, roomPageHtml({ title: opts.title, isDevices: opts.kind === "devices" }));
+  const html = roomPageHtml({ title: opts.title, isDevices: opts.kind === "devices" });
+  await host.writeFile(page.file, html);
   try {
-    return await publishPage({ host, file: page.file, consent: opts.consent });
+    return await publishPage({ host, file: page.file, title: opts.title, html, consent: opts.consent });
   } finally {
     await host.remove(page.file).catch(() => {
       return;
@@ -3861,6 +3869,8 @@ async function publishPage(opts) {
     tool: "Artifact",
     action: "publish",
     file_path: opts.file,
+    title: opts.title,
+    content: opts.html,
     icon: "radio",
     description: stepWords().pageDescription,
     capabilities: ROOM_CAPABILITIES,
@@ -3868,8 +3878,10 @@ async function publishPage(opts) {
   });
   const url = urlOf(out);
   if (out.deny !== undefined || out.isError === true || url === undefined) {
-    throw new Error(`room publish failed: ${(out.deny ?? out.text ?? "").split(`
-`)[0]}`);
+    const why = `room publish failed: ${(out.deny ?? out.text ?? "").split(`
+`)[0]}`;
+    opts.host.log(`transceiver: ${why}`);
+    throw new Error(why);
   }
   return url;
 }
