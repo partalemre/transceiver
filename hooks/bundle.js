@@ -1934,6 +1934,7 @@ const timers = new Map;
 const active = new Set;
 const errors = new Map;
 const away = new Map;
+const quiet = ({ trouble: _, ...state }) => state;
 const used = new Map;
 const running = new Set;
 const rerun = new Set;
@@ -1998,7 +1999,10 @@ async function step(host, scheduled) {
   const out = await tick({ relay, boxes, state: before, isViewing, isReceiptsOn: settings.isReceiptsOn, now: startedAt, canWrite: host.isConnected() });
   if (!active.has(room.id))
     return;
-  const state = carryQueued({ before, during: syncs.get(room.id), after: out.state });
+  const missed = out.state.trouble === "unreachable" ? (away.get(room.id) ?? 0) + 1 : 0;
+  away.set(room.id, missed);
+  const polled = missed > 0 && missed < TROUBLE_AFTER_FAILURES ? quiet(out.state) : out.state;
+  const state = carryQueued({ before, during: syncs.get(room.id), after: polled });
   syncs.set(room.id, state);
   await persist(host, room.id, state);
   const docsUsed = relay.usage() ?? used.get(room.id);
@@ -2007,9 +2011,7 @@ async function step(host, scheduled) {
   for (const fn of listeners$1)
     await fn({ room, state, fresh: out.fresh, isDenied: out.isDenied, docsUsed });
   const isQueued = (syncs.get(room.id)?.pending.length ?? 0) > state.pending.length;
-  const missed = state.trouble === "unreachable" ? (away.get(room.id) ?? 0) + 1 : 0;
-  away.set(room.id, missed);
-  const failures = Math.max(state.failures, missed);
+  const failures = missed > 0 ? missed : state.failures;
   schedule(host, room, isQueued && missed === 0 ? 0 : nextDelay({ isPaneOpen: isPaneOpen && viewing === room.id, failures }));
 }
 function errorLine(err) {

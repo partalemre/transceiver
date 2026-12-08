@@ -1,7 +1,7 @@
 import type { Timer } from 'claude-code'
 
 import type { Host } from './host'
-import { DISCOVER_MS, LOG_ERROR_CHARS } from './limits'
+import { DISCOVER_MS, LOG_ERROR_CHARS, TROUBLE_AFTER_FAILURES } from './limits'
 import type { Message } from './protocol'
 import { callerOf, RelayError, relayOf, type HeadState } from './relay'
 import { findDevices } from './devices'
@@ -25,6 +25,7 @@ const active = new Set<string>()
 const errors = new Map<string, number>()
 // Polls in a row that found this session without a way to artifacts (artdb.ts): counted here, not in the store.
 const away = new Map<string, number>()
+const quiet = ({ trouble: _, ...state }: RoomSync): RoomSync => state
 const used = new Map<string, number>()
 // One poll per room at a time: a poke while one is in flight runs again right after it, never beside it.
 const running = new Set<string>()
@@ -99,7 +100,12 @@ async function step(host: Host, scheduled: RoomRecord): Promise<void> {
   const out = await tick({ relay, boxes, state: before, isViewing, isReceiptsOn: settings.isReceiptsOn, now: startedAt, canWrite: host.isConnected() })
   // Left while the poll was in flight: nothing of it is kept.
   if (!active.has(room.id)) return
-  const state = carryQueued({ before, during: syncs.get(room.id), after: out.state })
+  // A session's artifact server is often not up yet at its first polls (measured: the first poll of a new chat).
+  // Until this session has missed as often as a failing room must before it says so, the pane stays quiet.
+  const missed = out.state.trouble === 'unreachable' ? (away.get(room.id) ?? 0) + 1 : 0
+  away.set(room.id, missed)
+  const polled = missed > 0 && missed < TROUBLE_AFTER_FAILURES ? quiet(out.state) : out.state
+  const state = carryQueued({ before, during: syncs.get(room.id), after: polled })
   syncs.set(room.id, state)
   await persist(host, room.id, state)
   const docsUsed = relay.usage() ?? used.get(room.id)
@@ -107,11 +113,9 @@ async function step(host: Host, scheduled: RoomRecord): Promise<void> {
   for (const fn of listeners) await fn({ room, state, fresh: out.fresh, isDenied: out.isDenied, docsUsed })
   // A listener that queued a message (an answer) gets it sent at once rather than a poll later.
   const isQueued = (syncs.get(room.id)?.pending.length ?? 0) > state.pending.length
-  // A session whose artifact server is still starting gets there in a poll or two; one that never will slows down.
-  const missed = state.trouble === 'unreachable' ? (away.get(room.id) ?? 0) + 1 : 0
-  away.set(room.id, missed)
-  // Only the room on screen polls fast: dozens of open sessions read the same rooms.
-  const failures = Math.max(state.failures, missed)
+  // Only the room on screen polls fast: dozens of open sessions read the same rooms. Out of reach here, the wait
+  // follows this session's own misses: the stored count is the room's, and would put a starting session off for long.
+  const failures = missed > 0 ? missed : state.failures
   schedule(host, room, isQueued && missed === 0 ? 0 : nextDelay({ isPaneOpen: isPaneOpen && viewing === room.id, failures }))
 }
 

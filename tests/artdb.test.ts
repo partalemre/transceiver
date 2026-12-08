@@ -8,8 +8,11 @@ import { isStaleInvite } from '../hooks/hub'
 import { DAY_MS, POLL_TROUBLE_MS, STALE_INVITE_MS, TROUBLE_AFTER_FAILURES } from '../hooks/limits'
 import { paths, type Message } from '../hooks/protocol'
 import { RelayError, relayOf } from '../hooks/relay'
+import { pokeRoom, stopRoom, syncOf } from '../hooks/room-loop'
+import type { RoomRecord } from '../hooks/rooms'
 import type { RoomView } from '../hooks/state-types'
 import { initialSync, nextDelay, tick } from '../hooks/sync'
+import { fakeHost } from './fake-host'
 
 const URL = 'https://claude.ai/artifact/room1'
 const ME = 'u_AAAAAAAAAAAAAAAAAAAAAA'
@@ -181,4 +184,39 @@ test('an invite nobody took for a week is left out of the hub count, as the list
   const now = 100 * DAY_MS
   const room = (o: Partial<RoomView>) => ({ kind: 'dm', isWaiting: true, lastTs: now - STALE_INVITE_MS - 1, ...o }) as RoomView
   expect([room({}), room({ isWaiting: false }), room({ lastTs: now }), room({ kind: 'project' })].map(r => isStaleInvite(r, now))).toEqual([true, false, false, false])
+})
+
+// Measured in a real chat: the artifact server is not connected yet at a new session's first polls, and the store
+// holds a count of thousands left by sessions that could not reach the room at all.
+test('a starting session whose server is not up yet stays quiet, asks again within seconds, and clears the stored count', async () => {
+  const s = serverOf()
+  let isUp = false
+  const call = artifactsOf({ mcp: (tool, args) => (isUp ? s.mcp(tool, args) : noServer()), tool: noTool })
+  const host = fakeHost(call)
+  const room = { id: 'r1', room: 'r1', url: URL, boxes: [], kind: 'devices', title: 'Transceiver · Devices', status: 'active', isLive: false, peers: [], joinedAt: 1 } as RoomRecord
+  host.store.set('tx.rooms', [room])
+  host.store.set('tx.sync.r1', { ...initialSync(ME), failures: 10_000 })
+  pokeRoom(host, room)
+  await host.advance(1_000)
+  expect([syncOf('r1')?.failures, syncOf('r1')?.trouble]).toEqual([10_000, undefined])
+  isUp = true
+  await host.advance(60_000)
+  expect([syncOf('r1')?.failures, syncOf('r1')?.trouble]).toEqual([0, undefined])
+  stopRoom('r1')
+})
+
+test('a session that never reaches artifacts says so after as many misses as a failing room needs', async () => {
+  const host = fakeHost(artifactsOf({ mcp: noServer, tool: noTool }))
+  const room = { id: 'r2', room: 'r2', url: URL, boxes: [], kind: 'dm', title: 'Transceiver · DM', status: 'active', isLive: false, peers: [], joinedAt: 1 } as RoomRecord
+  host.store.set('tx.rooms', [room])
+  host.store.set('tx.sync.r2', initialSync(ME))
+  pokeRoom(host, room)
+  await host.advance(1_000)
+  expect(syncOf('r2')?.trouble).toBe(undefined)
+  await host.advance(POLL_TROUBLE_MS)
+  expect([syncOf('r2')?.failures, syncOf('r2')?.trouble]).toEqual([0, 'unreachable'])
+  const asked = host.tools.length
+  await host.advance(POLL_TROUBLE_MS - 1_000)
+  expect(host.tools.length - asked).toBeLessThanOrEqual(1)
+  stopRoom('r2')
 })
