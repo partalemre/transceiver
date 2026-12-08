@@ -3,13 +3,14 @@
 import { expect, test } from 'claude-code/testing'
 
 import { artifactsOf, NoArtifacts, type McpResult } from '../hooks/artdb'
+import { setConnected } from '../hooks/connection'
 import type { CallResult } from '../hooks/host'
 import { isStaleInvite } from '../hooks/hub'
 import { DAY_MS, POLL_TROUBLE_MS, STALE_INVITE_MS, TROUBLE_AFTER_FAILURES } from '../hooks/limits'
 import { paths, type Message } from '../hooks/protocol'
 import { RelayError, relayOf } from '../hooks/relay'
 import { pokeRoom, stopRoom, syncOf } from '../hooks/room-loop'
-import type { RoomRecord } from '../hooks/rooms'
+import { createRoom, failText, noArtifactTools, ROOM_CAPABILITIES, type RoomRecord } from '../hooks/rooms'
 import type { RoomView } from '../hooks/state-types'
 import { initialSync, nextDelay, tick } from '../hooks/sync'
 import { fakeHost } from './fake-host'
@@ -177,7 +178,6 @@ test('lists keep only rows the server itself calls mine or shared; names lose th
   expect((await call({ tool: 'Artifact', action: 'list', scope: 'mine', limit: 5 })).result).toEqual({ artifacts: [{ title: rows[0]?.title, url: `${URL}a` }] })
   expect((await call({ tool: 'Artifact', action: 'list', scope: 'shared', limit: 5 })).result).toEqual({ artifacts: [{ title: rows[1]?.title, url: `${URL}b` }] })
   expect((await call({ tool: 'ArtifactData', action: 'profiles', url: URL, ids: [ME] })).result).toEqual({ db_profiles: { profiles: { [ME]: { name: 'Ada Lovelace' } } } })
-  expect(await call({ tool: 'Artifact', action: 'publish', file_path: '/x' })).toMatchObject({ isError: true })
 })
 
 test('an invite nobody took for a week is left out of the hub count, as the list leaves it out', () => {
@@ -219,4 +219,75 @@ test('a session that never reaches artifacts says so after as many misses as a f
   await host.advance(POLL_TROUBLE_MS - 1_000)
   expect(host.tools.length - asked).toBeLessThanOrEqual(1)
   stopRoom('r2')
+})
+
+// Publishing a mailbox, in the shapes measured through `$.mcp.call` (docs/spike-results.md, "Publishing a page"):
+// `publish_version` answers the new page's slug, url and version, `declare_capabilities` what it stored.
+const PAGE = { slug: '11111111-2222-4333-8444-555555555555', url: 'https://claude.ai/artifact/NewBox1', version: '1700000001-aaaa' }
+const WATCH = 'Once this session\'s watch on this artifact connects, …'
+const SAID = 'The user ran "/transceiver ekle"'
+type Publisher = { refusal?: McpResult; declared?: McpResult }
+
+function publisherOf(o: Publisher = {}) {
+  const s = serverOf()
+  const db = s.mcp
+  const mcp = async (tool: string, args: Record<string, unknown>): Promise<McpResult> => {
+    if (tool === 'publish_version') {
+      s.calls.push({ tool, args })
+      return o.refusal ?? ok(JSON.stringify({ contract: '0.0.0', icon: 'Dispatch', read: 'owner', seq: 1, ...PAGE, title: args.title }), WATCH)
+    }
+    if (tool === 'declare_capabilities') {
+      s.calls.push({ tool, args })
+      return o.declared ?? ok(JSON.stringify({ appliedOver: PAGE.version, capabilities: args.capabilities, contract: '0.2.107', read: 'owner', seq: 2, slug: PAGE.slug, url: PAGE.url, version: '1700000002-bbbb', warnings: ['no picture'] }))
+    }
+    return db(tool, args)
+  }
+  return Object.assign(s, { mcp })
+}
+
+test('a new mailbox is published on the server: the page, then its rules against that version, then the meta', async () => {
+  const s = publisherOf()
+  const host = fakeHost(artifactsOf({ mcp: s.mcp, tool: noTool }))
+  const room = await createRoom({ host, kind: 'dm', consent: SAID })
+  expect(room.url).toBe(PAGE.url)
+  const [page, rules, meta] = s.calls
+  expect([page?.tool, page?.args.title, page?.args.icon]).toEqual(['publish_version', 'Transceiver · DM', 'radio'])
+  expect(String(page?.args.content).startsWith('<title>Transceiver · DM</title>')).toBe(true)
+  expect(rules).toEqual({ tool: 'declare_capabilities', args: { slug: PAGE.slug, base_version: PAGE.version, capabilities: ROOM_CAPABILITIES } })
+  expect([meta?.tool, meta?.args.slug]).toEqual(['db_write', PAGE.url])
+  expect(s.docs.get('meta/room')?.data).toMatchObject({ kind: 'dm', room: room.room })
+  setConnected(false)
+})
+
+test('a page the server refuses is no room: nothing is declared and nothing written', async () => {
+  const s = publisherOf({ refusal: { content: [text('publish_version failed (HTTP 404): not found')], isError: true } })
+  const host = fakeHost(artifactsOf({ mcp: s.mcp, tool: noTool }))
+  await expect(createRoom({ host, kind: 'dm', consent: SAID })).rejects.toThrow('room publish failed: publish_version failed (HTTP 404): not found')
+  expect(s.calls.map(c => c.tool)).toEqual(['publish_version'])
+})
+
+test('a page whose rules were not stored is no room either, and the page left behind is named', async () => {
+  const conflict = 'declare_capabilities failed (HTTP 409): {"conflict":true,"error":"Nothing was published: base_version is not the live version","live":"1700000009-cccc","liveEntry":"publish"}'
+  const answers: McpResult[] = [{ content: [text(conflict)], isError: true }, ok(JSON.stringify({ capabilities: {}, slug: PAGE.slug }))]
+  for (const declared of answers) {
+    const s = publisherOf({ declared })
+    const host = fakeHost(artifactsOf({ mcp: s.mcp, tool: noTool }))
+    await expect(createRoom({ host, kind: 'dm', consent: SAID })).rejects.toThrow(`room publish failed: the page ${PAGE.url} was made but its database rules were not stored`)
+    expect(s.calls.map(c => c.tool)).toEqual(['publish_version', 'declare_capabilities'])
+    expect(host.logs.at(-1)).toContain(PAGE.url)
+  }
+})
+
+test('without the server the built-in tool publishes from the file, as before; with neither the person is told why', async () => {
+  const seen: Array<Record<string, unknown>> = []
+  const builtIn = async (input: Record<string, unknown>): Promise<CallResult> => {
+    seen.push(input)
+    return input.action === 'publish' ? { result: { url: PAGE.url }, text: '' } : { text: 'Database batch committed atomically — 1 writes:\n- set "meta"/"room" (version 1)' }
+  }
+  const room = await createRoom({ host: fakeHost(artifactsOf({ mcp: noServer, tool: builtIn })), kind: 'dm', consent: SAID })
+  expect(room.url).toBe(PAGE.url)
+  expect(Object.keys(seen[0] ?? {}).sort()).toEqual(['action', 'capabilities', 'consent', 'description', 'file_path', 'icon', 'tool'])
+  const err = await createRoom({ host: fakeHost(artifactsOf({ mcp: noServer, tool: noTool })), kind: 'dm', consent: SAID }).catch((e: unknown) => e)
+  expect(failText(err, 'x')).toBe(noArtifactTools())
+  setConnected(false)
 })
