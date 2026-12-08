@@ -1,6 +1,6 @@
-// A project room's details on the desktop, drawn as two quiet cards on the app's own ink: the gate (its state as the
+// A project room's details on the desktop, drawn as one quiet card on the app's own ink: the gate (its state as the
 // card's title, each condition a lamp beside its words, when GitHub was last asked) with the day's asks as a
-// ten-cell meter under it; and the live-mode switch, pressed as a whole, its warning under it. Pure: words in, Svg out.
+// ten-cell meter under it. The live-mode switch under it is the pane's own words and button. Pure: words in, Svg out.
 import { baseline, num, sans, textEl, toPic } from './kit/svg-core'
 import type { SvgPic } from './kit/svg-core'
 import { fitText, textWidth } from './kit/svg-metrics'
@@ -16,8 +16,6 @@ const META = { h: 20, size: 12 }
 const NOTE = { size: 12, lineH: 17, maxLines: 3 }
 const SECTION_GAP = 12
 const METER = { h: 6, gap: 3, top: 6, r: 2, rest: 0.1 }
-const SWITCH = { w: 32, h: 18, knob: 7 }
-const LIVE_ROW_H = 24
 
 export type CheckLamp = { text: string; state: boolean | null }
 export type GateInfo = { paint: string; label: string; passed: string; checks: CheckLamp[]; checked: string }
@@ -94,32 +92,4 @@ export function infoPic(o: InfoOpts): SvgPic {
   const card = veilRect({ x: 0, y: 0, w, h, r: RADIUS, fill: VEIL.soft, edge: VEIL.rule })
   const alt = [`${o.gate.label} · ${o.gate.passed}`, ...o.gate.checks.map(c => c.text), o.gate.checked, o.budget.text, o.budget.note, o.budget.today].join(' — ')
   return themed(toPic({ body: card + parts.join(''), width: w, height: h, alt }), o.pin)
-}
-
-// The switch: a track and a knob, on in green.
-function switchSvg(x: number, y: number, isOn: boolean): string {
-  const r = SWITCH.h / 2
-  const track = isOn
-    ? `<rect x="${num(x)}" y="${num(y)}" width="${SWITCH.w}" height="${SWITCH.h}" rx="${r}" class="f-ok"/>`
-    : `<rect x="${num(x + 0.5)}" y="${num(y + 0.5)}" width="${SWITCH.w - 1}" height="${SWITCH.h - 1}" rx="${r}" class="f-hi s-hi" fill-opacity="0.08" stroke-opacity="0.28"/>`
-  const cx = isOn ? x + SWITCH.w - r : x + r
-  return `${track}<circle cx="${num(cx)}" cy="${num(y + r)}" r="${SWITCH.knob}" class="${isOn ? 'f-sheet' : 'f-lo'}"/>`
-}
-
-export function livePic(o: { width: number; label: string; action: string; note: string; isOn: boolean; pin?: boolean }): SvgPic {
-  const w = Math.floor(o.width)
-  const y = PAD - 4
-  const by = baseline(y, LIVE_ROW_H, ROW.size)
-  const swX = w - PAD - SWITCH.w
-  const actionX = swX - 8
-  const n = note(o.note, w, y + LIVE_ROW_H + 4)
-  const h = Math.ceil(y + LIVE_ROW_H + 4 + n.h + PAD - 4)
-  const body = [
-    veilRect({ x: 0, y: 0, w, h, r: RADIUS, fill: VEIL.soft, edge: VEIL.rule }),
-    textEl({ x: PAD, y: by, text: o.label, paint: o.isOn ? 'ok' : 'hi', size: ROW.size, weight: 600 }),
-    textEl({ x: actionX, y: by, text: o.action, paint: 'lo', size: META.size, anchor: 'end' }),
-    switchSvg(swX, y + (LIVE_ROW_H - SWITCH.h) / 2, o.isOn),
-    n.body,
-  ].join('')
-  return themed(toPic({ body, width: w, height: h, alt: `${o.label} · ${o.action} — ${o.note}` }), o.pin)
 }

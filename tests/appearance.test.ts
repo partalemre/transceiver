@@ -8,8 +8,9 @@ import { mountPane, paneWorld, startSession } from './pane-world'
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
 const all = (n: Node): Node[] => [n, ...(n.children ?? []).filter((c): c is Node => typeof c === 'object' && c !== null).flatMap(all)]
-// The light palette's ink: once in a drawing's own media query, twice when a palette is pinned over it.
-const LIGHT_INK = '#1C1B19'
+// The light palette's ink (black at an alpha, kit/tokens.ts): once in a drawing's own media query, twice when a
+// palette is pinned over it.
+const LIGHT_INK = 'rgba(0,0,0,0.9)'
 const count = (text: string, part: string): number => text.split(part).length - 1
 
 async function openDm($: any, on: any, o: { pinTheme?: string }): Promise<Node[]> {

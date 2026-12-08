@@ -65,6 +65,18 @@ export function GlyphPic(ctx: Ctx, o: { glyph: GlyphName; paint: string; key: st
   return SvgOf(ctx, sigPic(part), o.key) ?? <Text key={o.key}> </Text>
 }
 
+// A press that opens and closes something (MODZ DESIGN.md §0.5b): the button's label is the same on every draw, so a
+// desktop can replay a press that woke a sleeping engine onto it; open or closed is the mark beside it.
+export function Fold(ctx: Ctx, o: { key: string; label: string; isOpen: boolean; isDim?: boolean; onPress: () => unknown }): RenderElement {
+  const { Box, Button, Text } = ctx.ui
+  return (
+    <Box key={`${o.key}-fold`} flexDirection="row" alignItems="center">
+      <Button key={o.key} label={o.label} plain {...(o.isDim === true ? { dimColor: true } : {})} onPress={o.onPress} />
+      <Text {...ctx.look.loText}>{o.isOpen ? '▾' : '▸'}</Text>
+    </Box>
+  )
+}
+
 // One line of meta text in text.lo.
 export function Meta(ctx: Ctx, text: string, key?: string): RenderElement {
   const { Text } = ctx.ui

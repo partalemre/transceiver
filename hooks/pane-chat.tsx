@@ -12,8 +12,7 @@ import { BridgeHead } from './pane-bridge'
 import { Run } from './pane-bubble'
 import { ErrorCard, GhCard, ShareCard } from './pane-cards'
 import { Composer } from './pane-compose'
-import { PressRow } from './kit/press'
-import { isHere, isText, Meta, SvgOf, type Ctx } from './pane-kit'
+import { Fold, isHere, isText, Meta, SvgOf, type Ctx } from './pane-kit'
 import { StateText } from './pane-state'
 import { Sentence, Title } from './pane-type'
 import { chatHeadPic } from './sig-head'
@@ -24,39 +23,43 @@ import type { Line, RoomView } from './state-types'
 import { itemsOf, messageOf, type Item } from './traffic'
 import { dayKey, dayRule } from './when'
 import { chatWords } from './words-chat'
+import { paneWords } from './words-pane'
 
 // A room that is not a person yet: a project's branch, the computers, a friend still awaited.
 const MARK_OF: Record<RoomView['kind'], string> = { project: 'branch', devices: 'laptop', dm: 'clock' }
-// Room the native "Details" press takes beside the head.
-const DETAILS_PX = 96
+// Room the native "Details" press and its open/closed mark take beside the head.
+const DETAILS_PX = 112
 // Room the native "Why?" and "Connect" presses take beside their line.
 const WHY_PX = 80
 const CONNECT_PX = 110
 
 function headPic(ctx: Ctx, room: RoomView) {
   const status = statusOf(room, { now: ctx.model.now, isHere: isHere(room, ctx.model.now) })
-  const hasInfo = room.kind === 'project'
+  // Wide, "Details" sits beside the head; narrow, it is on the line above with the way back.
+  const hasInfo = room.kind === 'project' && ctx.isWide
   const name = room.kind === 'project' ? room.repo ?? room.title : room.title
   const mark = MARK_OF[room.kind]
   const isPerson = room.kind === 'dm' && !room.isWaiting
   return chatHeadPic({
     width: ctx.px - (hasInfo ? DETAILS_PX : 0), title: name, sub: status?.text ?? '', isSubLive: status?.isHere === true,
-    hasBack: !ctx.isWide, face: { kind: isPerson ? 'person' : 'mark', name: room.peerName ?? room.title, mark, isHere: status?.isHere === true }, pin: ctx.look.pin,
+    face: { kind: isPerson ? 'person' : 'mark', name: room.peerName ?? room.title, mark, isHere: status?.isHere === true }, pin: ctx.look.pin,
   })
 }
 
-// Narrow, the whole head is the way back; a project room keeps its "Details" press at the right.
+// Narrow, the way back is a real button on its own line above the head (the same "‹ Rooms" every other page has),
+// with a project room's "Details" at that line's right; wide, the rooms are beside the chat and only "Details" is left.
 function ChatHead(ctx: Ctx, room: RoomView): RenderElement {
   const { Box, Button } = ctx.ui
   const drawing = SvgOf(ctx, headPic(ctx, room), `head-pic-${room.id}`)
-  const head = drawing === null || ctx.isWide ? drawing : PressRow(ctx.ui, { box: 'back-row', key: 'back', drawing, onPress: () => ctx.on.back() })
-  if (room.kind !== 'project') return <Box key="chat-head" flexDirection="row">{head}</Box>
-  const label = ctx.model.isInfoOpen ? chatWords().close : chatWords().details
+  const info = room.kind === 'project' ? Fold(ctx, { key: `info-${room.id}`, label: chatWords().details, isOpen: ctx.model.isInfoOpen, isDim: true, onPress: () => ctx.on.toggleInfo(room.id) }) : null
+  if (ctx.isWide) return <Box key="chat-head" flexDirection="row" alignItems="center">{drawing}<Box flexGrow={1} />{info}</Box>
   return (
-    <Box key="chat-head" flexDirection="row" alignItems="center">
-      {head}
-      <Box flexGrow={1} />
-      <Button key={`info-${room.id}`} label={label} plain dimColor onPress={() => ctx.on.toggleInfo(room.id)} />
+    <Box key="chat-head" flexDirection="column">
+      <Box key="back-row" flexDirection="row" justifyContent="space-between">
+        <Button key="back" label={paneWords().rooms} plain dimColor onPress={() => ctx.on.back()} />
+        {info}
+      </Box>
+      {drawing}
     </Box>
   )
 }

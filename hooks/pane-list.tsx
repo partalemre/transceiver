@@ -9,19 +9,21 @@ import { waitingText } from './connection'
 import { Cards } from './pane-cards'
 import { EmptyView } from './pane-empty'
 import { paneHead } from './kit/pane-head'
-import { PressRow } from './kit/press'
+import { ActionRow } from './kit/press'
 import { BridgeCard } from './pane-bridge'
 import { glyphOf, isText, receiptTone, SvgOf, type Ctx } from './pane-kit'
 import { Title } from './pane-type'
 import { themed } from './sig-ink'
-import { roomRowPic } from './sig-rows'
+import { roomMarkPic } from './sig-rows'
 import type { RoomView } from './state-types'
 import { rowTime } from './when'
 import { paneWords } from './words-pane'
 
-// What a row's face and padding take, and its unread badge: the second line is cut to the rest, so it never wraps.
+// What a terminal row's face and padding take, and its unread badge; on the desktop only the mark stands beside the
+// second line. The line is cut to the rest, so it never wraps.
 const ROW_CHROME_CELLS = 8
 const BADGE_CELLS = 4
+const MARK_CELLS = 3
 
 
 const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`)
@@ -45,10 +47,10 @@ function lineOf(room: RoomView): { text: string; isWarn: boolean } {
 
 const hasTicks = (room: RoomView): boolean => room.lastIsMine && room.lastText !== '' && !room.isTroubled && !room.isBoxBlocked
 
-// What is wrong in amber; an unread last message bright; any other dim.
-function secondColor(ctx: Ctx, o: { room: RoomView; isWarn: boolean }): string | undefined {
-  if (o.isWarn) return ctx.look.role.warn.fg
-  return o.room.unread > 0 ? ctx.look.hi : ctx.look.lo
+// What is wrong in amber; an unread last message in the app's own ink; any other quiet.
+function secondInk(ctx: Ctx, o: { room: RoomView; isWarn: boolean }): { color?: string; dimColor?: boolean } {
+  if (o.isWarn) return { color: ctx.look.role.warn.fg }
+  return o.room.unread > 0 ? {} : ctx.look.loText
 }
 
 // The second line as text: its receipt, then what is wrong or the last message, cut to one line.
@@ -56,10 +58,11 @@ function SecondLine(ctx: Ctx, room: RoomView): RenderElement {
   const { Box, Text } = ctx.ui
   const tick = room.lastReceipt === undefined || !hasTicks(room) ? null : receiptTone(ctx, room.lastReceipt)
   const line = lineOf(room)
+  const chrome = isText(ctx) ? ROW_CHROME_CELLS + (room.unread > 0 ? BADGE_CELLS : 0) : MARK_CELLS
   return (
     <Box key="second" flexDirection="row" gap={1} flexGrow={1} flexShrink={1}>
       {tick === null ? null : <Text color={tick.color}>{tick.glyph}</Text>}
-      <Box flexGrow={1} flexShrink={1}><Text color={secondColor(ctx, { room, isWarn: line.isWarn })} wrap="truncate-end">{clip(line.text, ctx.columns - ROW_CHROME_CELLS - (room.unread > 0 ? BADGE_CELLS : 0))}</Text></Box>
+      <Box flexGrow={1} flexShrink={1}><Text {...secondInk(ctx, { room, isWarn: line.isWarn })} wrap="truncate-end">{clip(line.text, ctx.columns - chrome)}</Text></Box>
     </Box>
   )
 }
@@ -82,19 +85,27 @@ function TextRow(ctx: Ctx, room: RoomView): RenderElement {
 
 const shortName = (room: RoomView): string => (room.kind === 'project' ? room.repo?.split('/')[1] ?? room.title : room.title)
 
-// A room on the desktop is one pressed line (kit/press.tsx): its mark, name, last line, time and unread count. The open
-// room sits on the card colour.
+// Unread words are live state: the mark takes the accent, as a hub row's glyph does while its mod has news.
+function markPaint(room: RoomView, isWarn: boolean): 'warn' | 'edit' | 'mid' {
+  if (isWarn) return 'warn'
+  return room.unread > 0 ? 'edit' : 'mid'
+}
+
+// A room on the desktop (kit/press.tsx ActionRow): its mark, then its name, time and how many are unread as words with the
+// one "Open" button at the end of that line, and the last message under them. The open room's name takes the accent.
 export function RoomRow(ctx: Ctx, room: RoomView): RenderElement {
-  const { Box } = ctx.ui
+  const { Text } = ctx.ui
   if (isText(ctx)) return TextRow(ctx, room)
   const line = lineOf(room)
-  const pic = roomRowPic({
-    width: ctx.px, glyph: glyphOf(room), name: shortName(room), preview: line.text, time: rowTime(room.lastTs, ctx.model.now),
-    unread: room.unread, isWarn: line.isWarn, isActive: room.id === ctx.model.activeId && ctx.model.view === 'chat', pin: ctx.look.pin,
-  })
-  const drawing = SvgOf(ctx, pic, `row-pic-${room.id}`)
-  if (drawing === null) return TextRow(ctx, room)
-  return PressRow(ctx.ui, { box: `row-${room.id}`, key: `open-${room.id}`, drawing, onPress: () => ctx.on.select(room.id) })
+  const isOpen = room.id === ctx.model.activeId && ctx.model.view === 'chat'
+  const name = shortName(room)
+  const mark = SvgOf(ctx, roomMarkPic({ glyph: glyphOf(room), name, paint: markPaint(room, line.isWarn), pin: ctx.look.pin }), `row-pic-${room.id}`)
+  const head = [
+    <Text key="name" bold {...(isOpen ? { color: ctx.look.signal.fg } : {})}>{name}</Text>,
+    <Text key="time" {...ctx.look.loText}>{rowTime(room.lastTs, ctx.model.now)}</Text>,
+    room.unread > 0 ? <Text key="unread" color={ctx.look.signal.fg} bold>{paneWords().unreadMeta(room.unread)}</Text> : null,
+  ]
+  return ActionRow(ctx.ui, { box: `row-${room.id}`, key: `open-${room.id}`, label: paneWords().open, mark, head, body: [SecondLine(ctx, room)], onPress: () => ctx.on.select(room.id) })
 }
 
 // The pane's head, as every mod pane opens (kit/pane-head.ts): the row pressed on the hub, grown.

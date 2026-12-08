@@ -67,6 +67,19 @@ for (const surface of SURFACES) {
     expect(await drawn(ui)).not.toContain('Kapı açık')
   })
 
+  // A desktop replays a press that woke a sleeping engine only onto a button with the same key and label.
+  test(`${surface}: the live switch says its state beside a button whose label never changes`, async ($: any, on: any) => {
+    const { ui } = await open($, on, { surface })
+    await ui.press({ key: 'open-re' })
+    await ui.press({ key: 'info-re' })
+    const labelOf = async (): Promise<unknown> => (await ui.findAll({ type: 'Button', key: 'live-re' }))[0]?.props.label
+    expect(await drawn(ui)).toContain('Canlı mod kapalı')
+    expect(await labelOf()).toBe('Değiştir')
+    await ui.press({ key: 'live-re' })
+    expect(await drawn(ui)).toContain('Canlı mod açık')
+    expect(await labelOf()).toBe('Değiştir')
+  })
+
   test(`${surface}: a closed gate is one line saying why, and "Neden?" opens the checks`, async ($: any, on: any) => {
     const { ui } = await open($, on, { surface, remote: ELSEWHERE })
     await ui.press({ key: 'open-re' })
@@ -131,7 +144,7 @@ for (const surface of SURFACES) {
     expect(await drawn(ui)).not.toContain(answer)
   })
 
-  test(`${surface}: "Linkim var" opens the link field in place and "Vazgeç" closes it`, async ($: any, on: any) => {
+  test(`${surface}: "Linkim var" opens the link field in place and a second press closes it`, async ($: any, on: any) => {
     const { ui } = await open($, on, { surface, rooms: [], syncs: {} })
     expect(await inputs(ui, 'join-link')).toBe(0)
     await ui.press({ key: 'open-join' })
@@ -199,6 +212,48 @@ test('desktop: one press connects this computer, and its room says what is left 
   expect(w.store['tx.devices.session']).toEqual({ session: 'session-1', at: expect.any(Number) })
 })
 
+// A desktop replays a press that woke a sleeping engine only onto a button with the same key and label (MODZ
+// DESIGN.md §0.5b): open or closed is said beside the button, never in it.
+type Labels = Record<string, string>
+function labelsOf(node: any, out: Labels = {}): Labels {
+  if (node === null || typeof node !== 'object') return out
+  if (node.type === 'Button' && typeof node.props?.key === 'string') out[node.props.key] = String(node.props.label)
+  for (const child of node.children ?? []) labelsOf(child, out)
+  return out
+}
+
+// Presses each key in turn; a button seen before must still say what it said.
+async function pressAll(ui: any, keys: string[]): Promise<Labels> {
+  const seen: Labels = {}
+  const look = async (): Promise<void> => {
+    for (const [key, label] of Object.entries(labelsOf(await ui.drawn()))) {
+      expect(`${key}: ${label}`).toBe(`${key}: ${seen[key] ?? label}`)
+      seen[key] = label
+    }
+  }
+  await look()
+  for (const key of keys) {
+    await ui.press({ key })
+    await look()
+  }
+  return seen
+}
+
+test('desktop: opening and closing details, the live switch, an answer, the ask sheet and a setting changes no button label', async ($: any, on: any) => {
+  const { ui } = await open($, on, { surface: 'desktop' })
+  const inRoom = await pressAll(ui, ['open-re', 'info-re', 'live-re', 'info-re', `open-tx-${DIFF}`, `open-tx-${DIFF}`, 'ask-more-re', 'ask-more-re'])
+  expect(inRoom['info-re']).toBe('Ayrıntılar')
+  await ui.press({ key: 'back' })
+  await ui.press({ key: 'open-settings' })
+  const setting = Object.keys(labelsOf(await ui.drawn())).find(key => key.startsWith('set-')) ?? ''
+  expect((await pressAll(ui, [setting, setting]))[setting]).toBe('Değiştir')
+})
+
+test('desktop: the empty page\'s link field opens and closes under one unchanged label', async ($: any, on: any) => {
+  const { ui } = await open($, on, { surface: 'desktop', rooms: [], syncs: {} })
+  expect((await pressAll(ui, ['open-join', 'open-join']))['open-join']).toBe('Linkim var')
+})
+
 test('desktop: a message waiting shows above the prompt, and writing a prompt brings the bridge to this session', async ($: any, on: any) => {
   on('ui.render', ($$: any, e: any) => (globalThis as any).h($$.ui.resolve(e).Text, null, 'beneath'))
   on('classic.UserPromptSubmit', () => ({}))
@@ -206,7 +261,9 @@ test('desktop: a message waiting shows above the prompt, and writing a prompt br
   await startSession($, w, { surface: 'desktop', isBypass: true })
   const band = await $.ui.mount({ plugin: 'transceiver', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 80, hasSurvey: false }, viewport: { columns: 80, rows: 40, isFullscreen: false } })
   await w.clock.settle()
-  expect(await buttons(band, 'tx-band-open')).toBe(1)
+  const openers = await band.findAll({ type: 'Button', key: 'tx-band-open' })
+  expect(openers.map((b: any) => b.props.label)).toEqual(['Aç'])
+  expect(await drawn(band)).toContain('Alperen')
   expect(await buttons(band, 'tx-band-dismiss')).toBe(1)
   await $.classic.UserPromptSubmit({ prompt: 'x', source: 'sdk', permission_mode: 'default' })
   expect(w.store['tx.devices.session']).toEqual({ session: 'session-1', at: expect.any(Number) })

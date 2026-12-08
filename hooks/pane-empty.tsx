@@ -3,16 +3,13 @@
 // "Project room" is offered only inside a GitHub repo. Settings stay one small press away.
 import type { RenderElement } from 'claude-code'
 
-import type { Ctx } from './pane-kit'
+import { Fold, type Ctx } from './pane-kit'
 import { BridgeCard } from './pane-bridge'
 import type { EmptyForm } from './state-types'
 import { paneWords } from './words-pane'
 
-function FormButton(ctx: Ctx, o: { form: EmptyForm; key: string; label: string }): RenderElement {
-  const { Button } = ctx.ui
-  const isOpen = ctx.model.emptyForm === o.form
-  return <Button key={o.key} label={isOpen ? paneWords().cancel : o.label} plain onPress={() => ctx.on.toggleForm(o.form)} />
-}
+const FormButton = (ctx: Ctx, o: { form: EmptyForm; key: string; label: string }): RenderElement =>
+  Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.emptyForm === o.form, onPress: () => ctx.on.toggleForm(o.form) })
 
 // The open field: a link to join, or the session's repo for a project room (still editable).
 function OpenField(ctx: Ctx): RenderElement | null {

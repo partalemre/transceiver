@@ -1,6 +1,6 @@
 // Box/Text colours for the pane: the kit's Tidemark palette plus the spec's `signal` role. The desktop takes hex;
 // the terminal takes theme keys so it follows the person's own theme (DESIGN.md §2).
-import { palette, ROLE_KEY } from './kit/tokens'
+import { palette, ROLE_KEY, ROLES } from './kit/tokens'
 import type { Role } from './kit/tokens'
 
 export type Tone = { fg?: string; tint?: string; line?: string }
@@ -23,8 +23,6 @@ export type Look = {
   signal: Tone
   role: Record<Role, Tone>
 }
-
-const ROLES: readonly Role[] = ['read', 'edit', 'run', 'ok', 'warn', 'danger', 'plan']
 
 // On the desktop the pane paints no ground and words take the app's own ink (no colour, or dim), so they read on any
 // panel a skin paints, navy or paper. Only state keeps a hue, and only fills the pane draws in Svg carry a surface.

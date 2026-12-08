@@ -4,9 +4,9 @@
 // surface, so it reads in Claude's theme.
 import type { RenderElement } from 'claude-code'
 
-import { PressRow } from './kit/press'
+import { ActionRow } from './kit/press'
 import { isText, SvgOf, type Ctx } from './pane-kit'
-import { infoPic, livePic } from './sig-info'
+import { infoPic } from './sig-info'
 import { checkedText, checkRows, gateWord, passedOf } from './pane-words'
 import type { RoomView } from './state-types'
 import { chatWords } from './words-chat'
@@ -50,14 +50,15 @@ function Live(ctx: Ctx, room: RoomView): RenderElement {
     <Box key="info-live" flexDirection="column">
       <Box flexDirection="row" alignItems="center" gap={1}>
         <Text color={room.isLive ? ctx.look.signal.fg : ctx.look.hi}>{chatWords().live(room.isLive)}</Text>
-        <Button key={`live-${room.id}`} label={room.isLive ? chatWords().turnOff : chatWords().turnOn} plain onPress={() => ctx.on.toggleLive(room.id)} />
+        <Button key={`live-${room.id}`} label={chatWords().change} plain onPress={() => ctx.on.toggleLive(room.id)} />
       </Box>
       <Text {...ctx.look.loText} wrap="wrap">{chatWords().liveNote}</Text>
     </Box>
   )
 }
 
-// The desktop's two cards: the gate with the day's asks, and the live switch pressed as a whole.
+// The desktop's card (the gate with the day's asks), then the live switch: its state as words, one button whose
+// label never changes (kit/press.tsx ActionRow), and what the switch costs under them.
 function InfoCards(ctx: Ctx, room: RoomView): RenderElement | null {
   const { Box } = ctx.ui
   const p = room.project
@@ -69,12 +70,14 @@ function InfoCards(ctx: Ctx, room: RoomView): RenderElement | null {
   const gate = { paint: word.paint, label: word.label, passed: `${passedOf(rows)}/${rows.length}`, checks: rows, checked: checkedText(room, ctx.model.now) }
   const budget = { text: w.budget({ used, limit: p.askLimit }), used, limit: p.askLimit, note: w.budgetNote, today: w.today(p.today) }
   const card = SvgOf(ctx, infoPic({ width: ctx.px, gate, budget, pin: ctx.look.pin }), `info-card-${room.id}`)
-  const live = SvgOf(ctx, livePic({ width: ctx.px, label: w.live(room.isLive), action: room.isLive ? w.turnOff : w.turnOn, note: w.liveNote, isOn: room.isLive, pin: ctx.look.pin }), `info-live-${room.id}`)
-  if (card === null || live === null) return null
+  if (card === null) return null
+  const { Text } = ctx.ui
+  const head = [<Text key="live-state" bold {...(room.isLive ? { color: ctx.look.signal.fg } : {})}>{w.live(room.isLive)}</Text>]
+  const body = [<Text key="live-note" {...ctx.look.loText} wrap="wrap">{w.liveNote}</Text>]
   return (
     <Box key="info" flexDirection="column" gap={1}>
       {card}
-      {PressRow(ctx.ui, { box: 'live-row', key: `live-${room.id}`, drawing: live, onPress: () => ctx.on.toggleLive(room.id) })}
+      {ActionRow(ctx.ui, { box: 'live-row', key: `live-${room.id}`, label: w.change, head, body, onPress: () => ctx.on.toggleLive(room.id) })}
     </Box>
   )
 }

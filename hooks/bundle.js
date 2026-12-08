@@ -5164,6 +5164,7 @@ const EN$5 = {
   done: "Done",
   unseenTitle: "Your friend hasn't read this mailbox yet",
   unseenBody: "Open the link on claude.ai, add their email under Share, then send them the link. They paste it into “I have a link” in Transceiver.",
+  change: "Change",
   close: "Close",
   rooms: "‹ Rooms",
   newChat: "New chat",
@@ -5178,8 +5179,6 @@ const EN$5 = {
   toasts: { title: "Notifications", on: "New messages show in the corner while the pane is closed.", off: "Off: new messages show only here." },
   sound: { title: "Sound", on: "A soft sound plays for a new message.", off: "Off: new messages are silent." },
   statusLine: { title: "Status line", on: "The unread count sits under the prompt.", off: "Off: nothing shows under the prompt." },
-  turnOff: "Turn off",
-  turnOn: "Turn on",
   thisSession: "This session",
   connected: "Connected: messages are sent.",
   readOnly: (waiting) => `Reading, not writing: ${waiting}.`,
@@ -5192,7 +5191,6 @@ const EN$5 = {
   howSharing: "How sharing works",
   emptyTitle: "Message your friends from here",
   emptyBody: "Add a friend. Once they accept, you talk without leaving Claude.",
-  cancel: "Cancel",
   boxBlocked: "mailbox not shared with you yet",
   troubled: { down: "can't be reached, will retry", gone: "its page wasn't found", away: "can't be reached from this chat" },
   acceptsSoon: "You talk here once your friend accepts",
@@ -5247,6 +5245,7 @@ const TR$5 = {
   done: "Tamam",
   unseenTitle: "Arkadaşın mesaj kutunu henüz açmadı",
   unseenBody: "Linki claude.ai’de aç, Paylaş’tan onun e-postasını ekle, sonra linki ona gönder. O da Ekip mesajları’nda “Linkim var”a yapıştırır.",
+  change: "Değiştir",
   close: "Kapat",
   rooms: "‹ Odalar",
   newChat: "Yeni sohbet",
@@ -5261,8 +5260,6 @@ const TR$5 = {
   toasts: { title: "Bildirimler", on: "Bu sayfa kapalıyken yeni mesajlar ekranın köşesinde görünür.", off: "Kapalı: yeni mesajlar yalnızca burada görünür." },
   sound: { title: "Ses", on: "Yeni mesajda yumuşak bir ses çalar.", off: "Kapalı: yeni mesajlar sessiz gelir." },
   statusLine: { title: "Durum satırı", on: "Okunmamış mesaj sayısı, yazı yazdığın kutunun altında durur.", off: "Kapalı: yazı yazdığın kutunun altında bir şey yazmaz." },
-  turnOff: "Kapat",
-  turnOn: "Aç",
   thisSession: "Bu oturum",
   connected: "Bağlı: mesajlar gönderiliyor.",
   readOnly: (waiting) => `Okuyor, yazmıyor: ${waiting}.`,
@@ -5275,7 +5272,6 @@ const TR$5 = {
   howSharing: "Nasıl paylaşılır",
   emptyTitle: "Arkadaşlarınla buradan yazış",
   emptyBody: "Bir arkadaşını ekle; o kabul edince Claude'dan çıkmadan yazışırsınız.",
-  cancel: "Vazgeç",
   boxBlocked: "mesaj kutusu henüz seninle paylaşılmadı",
   troubled: { down: "ulaşılamıyor, yeniden denenecek", gone: "sayfası bulunamadı", away: "bu sohbetten ulaşılamıyor" },
   acceptsSoon: "Arkadaşın kabul edince burada yazışırsınız",
@@ -5606,65 +5602,37 @@ function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
 }
 
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
+    key: o.box,
     flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
+    key: o.key,
+    label: o.label,
+    variant: "secondary",
+    ...hotkey,
     onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+  }))), o.body ?? null));
 }
 
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
@@ -5974,7 +5942,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -5982,7 +5950,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -5994,63 +5963,104 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
-const ROLES$1 = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const STAGGER_MS = 45;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK$1 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$1("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$1("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+function motionCss(body) {
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED$1}`;
+}
+Object.values(RULES).join("");
+const isEntering = (cue) => cue.phase === "enter";
+function entering(body, cue, kind = "in") {
+  if (!isEntering(cue))
+    return body;
+  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
+}
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
+const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const ROLE_KEY = {
   read: "suggestion",
   edit: "claude",
   run: "permission",
+  search: "suggestion",
   ok: "success",
   warn: "warning",
   danger: "error",
@@ -6072,7 +6082,7 @@ function paintVars(isLight) {
   const { roles, ...neutrals } = p;
   for (const [name, hex] of Object.entries(neutrals))
     vars[kebab(name)] = hex;
-  for (const name of ROLES$1) {
+  for (const name of ROLES) {
     vars[name] = roles[name].fg;
     vars[`${name}-tint`] = roles[name].tint;
     vars[`${name}-line`] = roles[name].line;
@@ -6091,7 +6101,7 @@ const LOOPS = {
 };
 const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`;
 const MONO$1 = `ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace`;
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 const varBlock = (vars, names) => `svg{${names.map((name) => `--${name}:${vars[name]}`).join(";")}}`;
 function svgStyle(body) {
   const used = body === undefined ? PAINTS : PAINTS.filter((name) => new RegExp(`[fs]-${name}\\b(?!-)`).test(body));
@@ -6103,7 +6113,8 @@ function svgStyle(body) {
     `text{font-family:${FONT}}.mono{font-family:${MONO$1};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
-    REDUCED$1
+    body === undefined ? "" : motionRules(body),
+    REDUCED
   ].join("");
 }
 const LIGHT_ANSI_BACKGROUNDS = [7, 15];
@@ -6131,7 +6142,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num$1 = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME$1 = ":root{color-scheme:light dark}";
@@ -6217,10 +6229,12 @@ function markSpans(lines, text, mark) {
   const end = start + (mark?.trim().length ?? 0);
   let offset = 0;
   return lines.map((line) => {
-    const visible = line.endsWith("…") ? line.length - 1 : line.length;
-    const from = Math.max(start, offset) - offset;
-    const to = Math.min(end, offset + visible) - offset;
-    offset += line.length + 1;
+    const shown = line.endsWith("…") ? line.slice(0, -1) : line;
+    const found = flat.indexOf(shown, offset);
+    const at = found < 0 ? offset : found;
+    const from = Math.max(start, at) - at;
+    const to = Math.min(end, at + shown.length) - at;
+    offset = at + shown.length;
     return start >= 0 && to > from ? { from, to } : null;
   });
 }
@@ -6307,62 +6321,18 @@ function rowPart(o) {
 }
 const rulePart = (width, paint = "line") => ({ body: `<path d="M0 0.5H${width}" class="s-${paint}"/>`, width, height: 1, alt: "" });
 
-const ROOM_ROW_H = 32;
 const ICON = 16;
+const MONO = 18;
+const ROOM_MARK = { width: MONO, height: 28 };
+function roomMarkPic(o) {
+  const { width, height } = ROOM_MARK;
+  const body = o.glyph === "person" ? monogram({ name: o.name, x: 0, y: (height - MONO) / 2, size: MONO }) : markOf$1({ name: o.glyph, x: (width - ICON) / 2, y: (height - ICON) / 2, box: ICON, paint: o.paint });
+  return themed(toPic({ body, width, height, alt: "" }), o.pin);
+}
 const NAME_X = 28;
 const NAME$2 = { size: 13, weight: 500 };
 const NOTE$1 = { size: 12, weight: 400 };
 const GAP$1 = 10;
-const COUNT_WEIGHT = 650;
-const MIN_PREVIEW = 48;
-const WASH$1 = { inset: 6, radius: 7 };
-function rightOf(o) {
-  const y = baseline(0, ROOM_ROW_H, NOTE$1.size);
-  const count = o.unread > 0 ? String(o.unread) : "";
-  const countWidth = count === "" ? 0 : textWidth(count, NOTE$1.size, COUNT_WEIGHT) + GAP$1;
-  const timeWidth = textWidth(o.time, NOTE$1.size, NOTE$1.weight);
-  const time = textEl({ x: o.width - countWidth, y, text: o.time, paint: "lo", ...NOTE$1, anchor: "end" });
-  const mark = count === "" ? "" : textEl({ x: o.width, y, text: count, paint: "edit", size: NOTE$1.size, weight: COUNT_WEIGHT, anchor: "end" });
-  return { body: time + mark, width: timeWidth + countWidth };
-}
-function markPaint(o) {
-  if (o.isWarn)
-    return "warn";
-  return o.unread > 0 ? "edit" : "mid";
-}
-function previewPaint(o) {
-  if (o.isWarn)
-    return "warn";
-  return o.unread > 0 ? "mid" : "lo";
-}
-const MONO = 18;
-function markSvg(o) {
-  const top = (ROOM_ROW_H - ICON) / 2;
-  if (o.glyph === "back")
-    return place(glyphPiece("back", { size: ICON, paint: "mid", stroke: 1.75 }).body, 0, top);
-  if (o.glyph === "person")
-    return monogram({ name: o.name, x: (ICON - MONO) / 2, y: (ROOM_ROW_H - MONO) / 2, size: MONO });
-  return markOf$1({ name: o.glyph, x: 0, y: top, box: ICON, paint: markPaint(o) });
-}
-function roomRowPic(o) {
-  const right = rightOf(o);
-  const room = o.width - NAME_X - right.width - GAP$1;
-  const name = fitText(o.name, Math.max(MIN_PREVIEW, room), (t) => textWidth(t, NAME$2.size, NAME$2.weight));
-  const nameWidth = textWidth(name, NAME$2.size, NAME$2.weight);
-  const left = room - nameWidth - GAP$1;
-  const preview = left < MIN_PREVIEW ? "" : fitText(o.preview, left, (t) => textWidth(t, NOTE$1.size, NOTE$1.weight));
-  const y = baseline(0, ROOM_ROW_H, NAME$2.size);
-  const mark = markSvg(o);
-  const body = [
-    o.isActive === true ? veilRect({ x: -WASH$1.inset, y: 1, w: o.width + WASH$1.inset * 2, h: ROOM_ROW_H - 2, r: WASH$1.radius, fill: VEIL.fill }) : "",
-    mark,
-    textEl({ x: NAME_X, y, text: name, paint: "hi", ...NAME$2 }),
-    preview === "" ? "" : textEl({ x: NAME_X + nameWidth + GAP$1, y, text: preview, paint: previewPaint(o), ...NOTE$1 }),
-    right.body
-  ].join("");
-  const alt = [o.name, o.preview, o.time, o.unread > 0 ? String(o.unread) : ""].filter(Boolean).join(" · ");
-  return themed(toPic({ body, width: Math.floor(o.width), height: ROOM_ROW_H, alt }), o.pin);
-}
 const DEVICE_H = 26;
 const DEVICE_GAP = 6;
 const RAIL_X = ICON / 2;
@@ -6405,7 +6375,6 @@ function bridgePic(o) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -6433,42 +6402,13 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
 }
-
-const STAGGER_MS = 45;
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
-const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
-  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
-  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
-  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
-  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
-  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
-};
-const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
-}
-Object.values(RULES).join("");
-const isEntering = (cue) => cue.phase === "enter";
-function entering(body, cue, kind = "in") {
-  if (!isEntering(cue))
-    return body;
-  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
-}
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
-const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
   const kept = new Map;
@@ -6492,6 +6432,7 @@ const SCHEME = "<style>:root{color-scheme:light dark}</style>";
 const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
 const PASS_MS = 120;
 const MAX_ORDER = 12;
+const LIVE_MS = 30000;
 function animate(source, spec) {
   const moved = spec.cue.phase === "change" && spec.before !== undefined ? markChanges(spec.before, source) : source;
   const parts = SVG.exec(moved);
@@ -6499,7 +6440,7 @@ function animate(source, spec) {
     return source;
   const [, open, inner = "", close] = parts;
   const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME;
-  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" ? FLASH : ""}${inner}`;
+  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
   const body = entering(lit, spec.cue);
   const css = motionCss(body);
   return `${open}${scheme}${css === "" ? "" : `<style>${css}</style>`}${body}${close}`;
@@ -6528,8 +6469,10 @@ function paneMotion() {
         const before = shown.get(key);
         const isQuiet = before !== undefined && (before.shows === now.shows || before.width !== now.width);
         const phase = built === "change" && isQuiet ? "still" : built;
-        shown.set(key, now);
-        return animate(pic.source, { cue: { phase, order }, isRow: opts.isRow, before: before?.source });
+        const lastChange = before?.changedAt ?? Number.NEGATIVE_INFINITY;
+        const isLive = phase === "change" && pass.at - lastChange < LIVE_MS;
+        shown.set(key, { ...now, changedAt: phase === "change" ? pass.at : lastChange });
+        return animate(pic.source, { cue: { phase, order }, isRow: opts.isRow, before: before?.source, isLive });
       });
       return { ...pic, source, isInteractive: true };
     }
@@ -6585,6 +6528,22 @@ function GlyphPic(ctx, o) {
   return SvgOf(ctx, sigPic(part), o.key) ?? h(Text, {
     key: o.key
   }, " ");
+}
+function Fold(ctx, o) {
+  const { Box, Button, Text } = ctx.ui;
+  return h(Box, {
+    key: `${o.key}-fold`,
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
+    key: o.key,
+    label: o.label,
+    plain: true,
+    ...o.isDim === true ? { dimColor: true } : {},
+    onPress: o.onPress
+  }), h(Text, {
+    ...ctx.look.loText
+  }, o.isOpen ? "▾" : "▸"));
 }
 function Meta(ctx, text, key) {
   const { Text } = ctx.ui;
@@ -6688,10 +6647,6 @@ function rowTime(ts, now) {
   return daysAgo(ts, now) === 0 ? clockText(ts) : dayLabel(ts, now);
 }
 
-const PX_PER_COLUMN = 6.4;
-const DISMISS_COLUMNS = 6;
-const MIN_WIDTH = 200;
-const MAX_WIDTH = 1200;
 function bandOf(o) {
   if (o.isShown)
     return null;
@@ -6702,7 +6657,7 @@ function bandOf(o) {
   return { roomId: room.id, lastId: room.lastId ?? "", glyph: glyphOf(room), name, preview: room.lastText, time: rowTime(room.lastTs, o.now), unread: room.unread };
 }
 function Row$1(ui, o) {
-  const { Button, Text } = ui;
+  const { Box, Button, Text } = ui;
   const { line } = o;
   if (o.surface === "terminal" || !("Svg" in ui)) {
     return h(Button, {
@@ -6713,11 +6668,34 @@ function Row$1(ui, o) {
     });
   }
   const { Svg } = ui;
-  const width = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, (o.columns - DISMISS_COLUMNS) * PX_PER_COLUMN)));
-  const pic = roomRowPic({ width, glyph: line.glyph, name: line.name, preview: line.preview, time: line.time, unread: line.unread, isWarn: false });
-  return PressRow(ui, { box: "tx-band-row", key: "tx-band-open", drawing: h(Svg, {
-    ...pic
-  }), onPress: o.onOpen }) ?? h(Text, null, line.name);
+  const head = [
+    h(Text, {
+      key: "name",
+      bold: true
+    }, line.name),
+    h(Text, {
+      key: "time",
+      dimColor: true
+    }, line.time),
+    h(Text, {
+      key: "unread",
+      color: "claude",
+      bold: true
+    }, paneWords().unreadMeta(line.unread))
+  ];
+  const body = [h(Text, {
+    key: "preview",
+    wrap: "truncate-end"
+  }, line.preview)];
+  const mark = h(Svg, {
+    key: "tx-band-mark",
+    ...roomMarkPic({ glyph: line.glyph, name: line.name, paint: "edit" })
+  });
+  return h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, ActionRow(ui, { box: "tx-band-row", key: "tx-band-open", label: paneWords().open, mark, head, body, onPress: o.onOpen }));
 }
 function bandTree(ui, o) {
   const { Box, Button } = ui;
@@ -6725,7 +6703,7 @@ function bandTree(ui, o) {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     columnGap: 1
   }, Row$1(ui, o), h(Button, {
     key: "tx-band-dismiss",
@@ -6738,7 +6716,7 @@ function bandTree(ui, o) {
 }
 
 const VOWELS = "aeıioöuü";
-const BACK$1 = "aıou";
+const BACK = "aıou";
 function shapeOf$1(name) {
   const lower = [...name.toLocaleLowerCase("tr")];
   const last = lower.filter((c) => VOWELS.includes(c)).at(-1) ?? "e";
@@ -6757,7 +6735,7 @@ function genitive(name) {
 }
 function dative(name) {
   const { last, endsInVowel } = shapeOf$1(name);
-  return `${name}'${endsInVowel ? "y" : ""}${BACK$1.includes(last) ? "a" : "e"}`;
+  return `${name}'${endsInVowel ? "y" : ""}${BACK.includes(last) ? "a" : "e"}`;
 }
 const firstName = (name) => name.trim().split(/\s+/)[0] ?? name;
 const possessive = (name) => /s$/i.test(name) ? `${name}'` : `${name}'s`;
@@ -8683,10 +8661,23 @@ function handleFor(id) {
   }
   return handle;
 }
+const UNDRAWABLE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff\u{10eeee}]/gu;
+const drawable = (text) => text.replace(UNDRAWABLE, "");
+function drawableProps(el) {
+  const props = el.props;
+  if (typeof props !== "object" || props === null)
+    return el;
+  const cleaned = Object.entries(props).filter(([name, value]) => name !== "key" && typeof value === "string" && drawable(value) !== value);
+  if (cleaned.length === 0)
+    return el;
+  return { ...el, props: { ...props, ...Object.fromEntries(cleaned.map(([name, value]) => [name, drawable(value)])) } };
+}
 function pinNode(node, ctx) {
+  if (typeof node === "string")
+    return drawable(node);
   if (typeof node !== "object" || node === null)
     return node;
-  const el = node;
+  const el = drawableProps(node);
   const children = el.children?.map((child) => pinNode(child, ctx));
   const withKids = children === undefined ? el : { ...el, children };
   if (el.press?.plugin !== "" || typeof el.props?.key !== "string")
@@ -8744,8 +8735,6 @@ const META = { h: 20, size: 12 };
 const NOTE = { size: 12, lineH: 17, maxLines: 3 };
 const SECTION_GAP = 12;
 const METER = { h: 6, gap: 3, top: 6, r: 2, rest: 0.1 };
-const SWITCH = { w: 32, h: 18, knob: 7 };
-const LIVE_ROW_H = 24;
 const GATE_GLYPH = { ok: "check", danger: "cross", warn: "clock" };
 function lamp(state, cy) {
   const cx = PAD$1 + ROW.lamp + 1;
@@ -8806,29 +8795,6 @@ function infoPic(o) {
   const card = veilRect({ x: 0, y: 0, w, h, r: RADIUS, fill: VEIL.soft, edge: VEIL.rule });
   const alt = [`${o.gate.label} · ${o.gate.passed}`, ...o.gate.checks.map((c) => c.text), o.gate.checked, o.budget.text, o.budget.note, o.budget.today].join(" — ");
   return themed(toPic({ body: card + parts.join(""), width: w, height: h, alt }), o.pin);
-}
-function switchSvg(x, y, isOn) {
-  const r = SWITCH.h / 2;
-  const track = isOn ? `<rect x="${num$1(x)}" y="${num$1(y)}" width="${SWITCH.w}" height="${SWITCH.h}" rx="${r}" class="f-ok"/>` : `<rect x="${num$1(x + 0.5)}" y="${num$1(y + 0.5)}" width="${SWITCH.w - 1}" height="${SWITCH.h - 1}" rx="${r}" class="f-hi s-hi" fill-opacity="0.08" stroke-opacity="0.28"/>`;
-  const cx = isOn ? x + SWITCH.w - r : x + r;
-  return `${track}<circle cx="${num$1(cx)}" cy="${num$1(y + r)}" r="${SWITCH.knob}" class="${isOn ? "f-sheet" : "f-lo"}"/>`;
-}
-function livePic(o) {
-  const w = Math.floor(o.width);
-  const y = PAD$1 - 4;
-  const by = baseline(y, LIVE_ROW_H, ROW.size);
-  const swX = w - PAD$1 - SWITCH.w;
-  const actionX = swX - 8;
-  const n = note(o.note, w, y + LIVE_ROW_H + 4);
-  const h = Math.ceil(y + LIVE_ROW_H + 4 + n.h + PAD$1 - 4);
-  const body = [
-    veilRect({ x: 0, y: 0, w, h, r: RADIUS, fill: VEIL.soft, edge: VEIL.rule }),
-    textEl({ x: PAD$1, y: by, text: o.label, paint: o.isOn ? "ok" : "hi", size: ROW.size, weight: 600 }),
-    textEl({ x: actionX, y: by, text: o.action, paint: "lo", size: META.size, anchor: "end" }),
-    switchSvg(swX, y + (LIVE_ROW_H - SWITCH.h) / 2, o.isOn),
-    n.body
-  ].join("");
-  return themed(toPic({ body, width: w, height: h, alt: `${o.label} · ${o.action} — ${o.note}` }), o.pin);
 }
 
 const EN$2 = {
@@ -8961,7 +8927,6 @@ function noticeOf(room) {
 }
 
 const EN$1 = {
-  close: "Close",
   details: "Details",
   why: "Why?",
   newMessages: (n) => countOf$1(n, { one: "new message", many: "new messages" }),
@@ -9007,8 +8972,7 @@ const EN$1 = {
   budget: (o) => `Ask budget ${o.used}/${o.limit} today`,
   today: (o) => `Today: ${countOf$1(o.answered, { one: "query", many: "queries" })} · ${o.modelless} at 0 tokens · ${o.denied} denied`,
   live: (isOn) => `Live mode ${isOn ? "on" : "off"}`,
-  turnOff: "Turn off",
-  turnOn: "Turn on",
+  change: "Change",
   you: "you",
   waitingLine: "└ waiting for an answer…",
   waitingQueued: (waiting) => `◷ ${waiting}; your messages are queued.`,
@@ -9023,7 +8987,6 @@ const EN$1 = {
   thisMachineLower: "answered on this machine"
 };
 const TR$1 = {
-  close: "Kapat",
   details: "Ayrıntılar",
   why: "Neden?",
   newMessages: (n) => `${n} yeni mesaj`,
@@ -9069,8 +9032,7 @@ const TR$1 = {
   budget: (o) => `Ask bütçesi ${o.used}/${o.limit} bugün`,
   today: (o) => `Bugün ${o.answered} sorgu cevaplandı, ${o.modelless} tanesi 0 token · ${o.denied} reddedildi`,
   live: (isOn) => `Canlı mod ${isOn ? "açık" : "kapalı"}`,
-  turnOff: "Kapat",
-  turnOn: "Aç",
+  change: "Değiştir",
   you: "sen",
   waitingLine: "└ cevap bekleniyor…",
   waitingQueued: (waiting) => `◷ ${waiting}; yazdıkların sırada.`,
@@ -9139,7 +9101,7 @@ function Live(ctx, room) {
     color: room.isLive ? ctx.look.signal.fg : ctx.look.hi
   }, chatWords().live(room.isLive)), h(Button, {
     key: `live-${room.id}`,
-    label: room.isLive ? chatWords().turnOff : chatWords().turnOn,
+    label: chatWords().change,
     plain: true,
     onPress: () => ctx.on.toggleLive(room.id)
   })), h(Text, {
@@ -9159,14 +9121,24 @@ function InfoCards(ctx, room) {
   const gate = { paint: word.paint, label: word.label, passed: `${passedOf(rows)}/${rows.length}`, checks: rows, checked: checkedText(room, ctx.model.now) };
   const budget = { text: w.budget({ used, limit: p.askLimit }), used, limit: p.askLimit, note: w.budgetNote, today: w.today(p.today) };
   const card = SvgOf(ctx, infoPic({ width: ctx.px, gate, budget, pin: ctx.look.pin }), `info-card-${room.id}`);
-  const live = SvgOf(ctx, livePic({ width: ctx.px, label: w.live(room.isLive), action: room.isLive ? w.turnOff : w.turnOn, note: w.liveNote, isOn: room.isLive, pin: ctx.look.pin }), `info-live-${room.id}`);
-  if (card === null || live === null)
+  if (card === null)
     return null;
+  const { Text } = ctx.ui;
+  const head = [h(Text, {
+    key: "live-state",
+    bold: true,
+    ...room.isLive ? { color: ctx.look.signal.fg } : {}
+  }, w.live(room.isLive))];
+  const body = [h(Text, {
+    key: "live-note",
+    ...ctx.look.loText,
+    wrap: "wrap"
+  }, w.liveNote)];
   return h(Box, {
     key: "info",
     flexDirection: "column",
     gap: 1
-  }, card, PressRow(ctx.ui, { box: "live-row", key: `live-${room.id}`, drawing: live, onPress: () => ctx.on.toggleLive(room.id) }));
+  }, card, ActionRow(ctx.ui, { box: "live-row", key: `live-${room.id}`, label: w.change, head, body, onPress: () => ctx.on.toggleLive(room.id) }));
 }
 function RoomInfo(ctx, room) {
   const { Box } = ctx.ui;
@@ -9673,16 +9645,7 @@ function clipLines(text, isOpen) {
 ${chatWords().moreLines(lines.length - ANSWER_PREVIEW_LINES)}`;
 }
 const hiddenOf = (c) => c.kind === "hits" || c.kind === "list" ? Math.max(0, c.count - FIRST_ROWS) : 0;
-function Toggle(ctx, o) {
-  const { Button } = ctx.ui;
-  const isOpen = ctx.model.expanded.includes(o.id);
-  return h(Button, {
-    key: o.key,
-    label: isOpen ? o.open : o.closed,
-    plain: true,
-    onPress: () => ctx.on.toggleExpanded(o.id)
-  });
-}
+const Toggle = (ctx, o) => Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.expanded.includes(o.id), onPress: () => ctx.on.toggleExpanded(o.id) });
 function AnswerBody(ctx, o) {
   const { Box, Text } = ctx.ui;
   const fullId = fullIdOf(o.tx.id);
@@ -9698,7 +9661,7 @@ function AnswerBody(ctx, o) {
   const w = chatWords();
   const hidden = hiddenOf(c);
   const more = hidden === 0 ? "" : w.moreHidden({ n: hidden, isHits: c.kind === "hits" });
-  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, open: w.hide, closed: w.showAll });
+  const toggle = Toggle(ctx, { key: `more-${o.tx.id}`, id: fullId, label: w.showAll });
   const row = h(Box, {
     key: "more",
     flexDirection: "row",
@@ -9758,7 +9721,7 @@ function TxLine(ctx, tx) {
     asker: { label: chatWords().aiAsked(agentOf(tx.query)), name: tx.query?.authorName ?? "", isAgent: true }
   });
   const isOpen = end.outcome === "answered" && ctx.model.expanded.includes(tx.id);
-  const toggle = end.outcome === "answered" ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, open: chatWords().hide, closed: viewLabel(tx) }) : null;
+  const toggle = end.outcome === "answered" ? Toggle(ctx, { key: `open-tx-${tx.id}`, id: tx.id, label: viewLabel(tx) }) : null;
   return h(Box, {
     key: `tx-${tx.id}`,
     flexDirection: "column",
@@ -10124,18 +10087,13 @@ function placeholderOf(room, mode) {
 }
 const canAskAgents = (room) => room.kind === "project" && room.peerName !== undefined;
 function AskButton(ctx, room) {
-  const { Box, Button } = ctx.ui;
+  const { Box } = ctx.ui;
   return h(Box, {
     key: "ask-more",
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 0
-  }, GlyphPic(ctx, { glyph: "star", paint: "edit", key: "ask-more-star" }), h(Button, {
-    key: `ask-more-${room.id}`,
-    label: ctx.model.isSheetOpen ? chatWords().close : chatWords().askAgent(room.peerName),
-    plain: true,
-    onPress: () => ctx.on.toggleSheet(room.id)
-  }));
+  }, GlyphPic(ctx, { glyph: "star", paint: "edit", key: "ask-more-star" }), Fold(ctx, { key: `ask-more-${room.id}`, label: chatWords().askAgent(room.peerName), isOpen: ctx.model.isSheetOpen, onPress: () => ctx.on.toggleSheet(room.id) }));
 }
 function Cell(ctx, o) {
   const { Box, Button, Text } = ctx.ui;
@@ -10305,7 +10263,6 @@ function Composer(ctx, room) {
 }
 
 const HEAD_H = 48;
-const BACK = { size: 18, stroke: 1.75, room: 26 };
 const FACE = 32;
 const TILE = { r: 9, fill: 0.16 };
 const FACE_GAP = 10;
@@ -10313,16 +10270,14 @@ const HERE_R = 4;
 const NAME = { size: 15, weight: 650, top: 5, height: 22 };
 const SUB = { size: 12, top: 27, height: 16 };
 function chatHeadPic(o) {
-  const faceX = o.hasBack ? BACK.room : 0;
-  const textX = faceX + FACE + FACE_GAP;
+  const textX = FACE + FACE_GAP;
   const room = o.width - textX;
   const faceY = (HEAD_H - FACE) / 2;
-  const face = o.face.kind === "person" ? faceOf({ name: o.face.name, isAgent: false, x: faceX, y: faceY, size: FACE }) : `<rect x="${faceX}" y="${faceY}" width="${FACE}" height="${FACE}" rx="${TILE.r}" class="f-edit" fill-opacity="${TILE.fill}"/>${markOf$1({ name: o.face.mark, x: faceX, y: faceY, box: FACE, paint: "edit" })}`;
-  const dot = o.face.kind === "person" && o.face.isHere === true ? `<circle cx="${faceX + FACE - HERE_R}" cy="${faceY + FACE - HERE_R}" r="${HERE_R}" class="f-ok here"/>` : "";
+  const face = o.face.kind === "person" ? faceOf({ name: o.face.name, isAgent: false, x: 0, y: faceY, size: FACE }) : `<rect x="0" y="${faceY}" width="${FACE}" height="${FACE}" rx="${TILE.r}" class="f-edit" fill-opacity="${TILE.fill}"/>${markOf$1({ name: o.face.mark, x: 0, y: faceY, box: FACE, paint: "edit" })}`;
+  const dot = o.face.kind === "person" && o.face.isHere === true ? `<circle cx="${FACE - HERE_R}" cy="${faceY + FACE - HERE_R}" r="${HERE_R}" class="f-ok here"/>` : "";
   const title = fitText(o.title, room, (t) => textWidth(t, NAME.size, NAME.weight));
   const sub = fitText(o.sub, room, (t) => textWidth(t, SUB.size));
   const body = [
-    o.hasBack ? place(glyphPiece("back", { size: BACK.size, paint: "mid", stroke: BACK.stroke }).body, 0, (HEAD_H - BACK.size) / 2) : "",
     face,
     dot,
     textEl({ x: textX, y: baseline(NAME.top, NAME.height, NAME.size), text: title, paint: "hi", size: NAME.size, weight: NAME.weight }),
@@ -10332,7 +10287,6 @@ function chatHeadPic(o) {
   return themed(toPic({ body, width: Math.floor(o.width), height: HEAD_H, alt }), o.pin);
 }
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
 function desktopLook(isLight, pin) {
   const p = palette(isLight);
   return {
@@ -10696,12 +10650,12 @@ function TermChat(ctx, room) {
 }
 
 const MARK_OF = { project: "branch", devices: "laptop", dm: "clock" };
-const DETAILS_PX = 96;
+const DETAILS_PX = 112;
 const WHY_PX = 80;
 const CONNECT_PX = 110;
 function headPic(ctx, room) {
   const status = statusOf$1(room, { now: ctx.model.now, isHere: isHere(room, ctx.model.now) });
-  const hasInfo = room.kind === "project";
+  const hasInfo = room.kind === "project" && ctx.isWide;
   const name = room.kind === "project" ? room.repo ?? room.title : room.title;
   const mark = MARK_OF[room.kind];
   const isPerson = room.kind === "dm" && !room.isWaiting;
@@ -10710,7 +10664,6 @@ function headPic(ctx, room) {
     title: name,
     sub: status?.text ?? "",
     isSubLive: status?.isHere === true,
-    hasBack: !ctx.isWide,
     face: { kind: isPerson ? "person" : "mark", name: room.peerName ?? room.title, mark, isHere: status?.isHere === true },
     pin: ctx.look.pin
   });
@@ -10718,26 +10671,29 @@ function headPic(ctx, room) {
 function ChatHead(ctx, room) {
   const { Box, Button } = ctx.ui;
   const drawing = SvgOf(ctx, headPic(ctx, room), `head-pic-${room.id}`);
-  const head = drawing === null || ctx.isWide ? drawing : PressRow(ctx.ui, { box: "back-row", key: "back", drawing, onPress: () => ctx.on.back() });
-  if (room.kind !== "project")
+  const info = room.kind === "project" ? Fold(ctx, { key: `info-${room.id}`, label: chatWords().details, isOpen: ctx.model.isInfoOpen, isDim: true, onPress: () => ctx.on.toggleInfo(room.id) }) : null;
+  if (ctx.isWide)
     return h(Box, {
       key: "chat-head",
-      flexDirection: "row"
-    }, head);
-  const label = ctx.model.isInfoOpen ? chatWords().close : chatWords().details;
+      flexDirection: "row",
+      alignItems: "center"
+    }, drawing, h(Box, {
+      flexGrow: 1
+    }), info);
   return h(Box, {
     key: "chat-head",
+    flexDirection: "column"
+  }, h(Box, {
+    key: "back-row",
     flexDirection: "row",
-    alignItems: "center"
-  }, head, h(Box, {
-    flexGrow: 1
-  }), h(Button, {
-    key: `info-${room.id}`,
-    label,
+    justifyContent: "space-between"
+  }, h(Button, {
+    key: "back",
+    label: paneWords().rooms,
     plain: true,
     dimColor: true,
-    onPress: () => ctx.on.toggleInfo(room.id)
-  }));
+    onPress: () => ctx.on.back()
+  }), info), drawing);
 }
 function Divider(ctx, o) {
   return SvgOf(ctx, dividerPic({ width: ctx.px, text: o.text, isNew: o.isNew, pin: ctx.look.pin }), o.key) ?? Meta(ctx, o.text, o.key);
@@ -10969,7 +10925,7 @@ function ToggleRow(ctx, t) {
   const button = h(Button, {
     key: `set-${t.key}`,
     variant: "secondary",
-    label: isOn ? paneWords().turnOff : paneWords().turnOn,
+    label: paneWords().change,
     onPress: () => ctx.on.toggleSetting(t.key)
   });
   return Row(ctx, { key: `toggle-${t.key}`, mark, title: t.title, sub: isOn ? t.on : t.off, button });
@@ -11007,16 +10963,7 @@ function SettingsView(ctx) {
   }, Title(ctx, { key: "help-title", text: w.howSharing }), w.help.map((text, i) => Sentence(ctx, { key: `help-${i}`, text, paint: "lo" }))));
 }
 
-function FormButton(ctx, o) {
-  const { Button } = ctx.ui;
-  const isOpen = ctx.model.emptyForm === o.form;
-  return h(Button, {
-    key: o.key,
-    label: isOpen ? paneWords().cancel : o.label,
-    plain: true,
-    onPress: () => ctx.on.toggleForm(o.form)
-  });
-}
+const FormButton = (ctx, o) => Fold(ctx, { key: o.key, label: o.label, isOpen: ctx.model.emptyForm === o.form, onPress: () => ctx.on.toggleForm(o.form) });
 function OpenField(ctx) {
   if (!("Input" in ctx.ui))
     return null;
@@ -11086,23 +11033,38 @@ const PIXEL_GLYPHS = {
   eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
   cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
   layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
-  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."]
+  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
+  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
+  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
+  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
+  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
+  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
+  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
+  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
+  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
 };
 const FALLBACK = PIXEL_GLYPHS.cube;
 const ROUND = 0.22;
 const num = (value) => String(Math.round(value * 100) / 100);
+function rectsOf(grid, o, mark, index) {
+  return grid.flatMap((row, r) => [...row].map((c, col) => c === mark ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === "o" }) ?? ""}/>` : "")).join("");
+}
 function cells(grid, o, index = 0) {
-  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
-  return `<g class="${o.className}">${rects.join("")}</g>`;
+  const main = `<g class="${o.className}">${rectsOf(grid, o, "X", index)}</g>`;
+  const tone = o.toneClass === undefined ? "" : rectsOf(grid, o, "o", index);
+  return tone === "" ? main : `<g class="${o.toneClass}">${tone}</g>${main}`;
+}
+function pixelGrid(grid, o) {
+  const size = sizeOf(grid, o.pitch, o.cell);
+  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
 }
 const sizeOf = (grid, pitch, cell) => ({
   width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
   height: grid.length * pitch - (pitch - cell)
 });
 function pixelGlyph(name, o) {
-  const grid = PIXEL_GLYPHS[name] ?? FALLBACK;
-  const size = sizeOf(grid, o.pitch, o.cell);
-  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
+  return pixelGrid(PIXEL_GLYPHS[name] ?? FALLBACK, o);
 }
 
 const HEIGHT = 34;
@@ -11130,6 +11092,7 @@ function paneHead(o) {
 
 const ROW_CHROME_CELLS = 8;
 const BADGE_CELLS = 4;
+const MARK_CELLS = 3;
 const clip$1 = (text, max) => text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
 function rowGlyph(room) {
   if (room.kind === "project")
@@ -11151,15 +11114,16 @@ function lineOf$1(room) {
   return { text: room.isWaiting ? w.acceptsSoon : w.noMessages, isWarn: false };
 }
 const hasTicks = (room) => room.lastIsMine && room.lastText !== "" && !room.isTroubled && !room.isBoxBlocked;
-function secondColor(ctx, o) {
+function secondInk(ctx, o) {
   if (o.isWarn)
-    return ctx.look.role.warn.fg;
-  return o.room.unread > 0 ? ctx.look.hi : ctx.look.lo;
+    return { color: ctx.look.role.warn.fg };
+  return o.room.unread > 0 ? {} : ctx.look.loText;
 }
 function SecondLine(ctx, room) {
   const { Box, Text } = ctx.ui;
   const tick = room.lastReceipt === undefined || !hasTicks(room) ? null : receiptTone(ctx, room.lastReceipt);
   const line = lineOf$1(room);
+  const chrome = isText(ctx) ? ROW_CHROME_CELLS + (room.unread > 0 ? BADGE_CELLS : 0) : MARK_CELLS;
   return h(Box, {
     key: "second",
     flexDirection: "row",
@@ -11172,9 +11136,9 @@ function SecondLine(ctx, room) {
     flexGrow: 1,
     flexShrink: 1
   }, h(Text, {
-    color: secondColor(ctx, { room, isWarn: line.isWarn }),
+    ...secondInk(ctx, { room, isWarn: line.isWarn }),
     wrap: "truncate-end"
-  }, clip$1(line.text, ctx.columns - ROW_CHROME_CELLS - (room.unread > 0 ? BADGE_CELLS : 0)))));
+  }, clip$1(line.text, ctx.columns - chrome))));
 }
 function TextRow(ctx, room) {
   const { Box, Button, Text } = ctx.ui;
@@ -11203,26 +11167,36 @@ function TextRow(ctx, room) {
   }, SecondLine(ctx, room)));
 }
 const shortName = (room) => room.kind === "project" ? room.repo?.split("/")[1] ?? room.title : room.title;
+function markPaint(room, isWarn) {
+  if (isWarn)
+    return "warn";
+  return room.unread > 0 ? "edit" : "mid";
+}
 function RoomRow(ctx, room) {
-  ctx.ui;
+  const { Text } = ctx.ui;
   if (isText(ctx))
     return TextRow(ctx, room);
   const line = lineOf$1(room);
-  const pic = roomRowPic({
-    width: ctx.px,
-    glyph: glyphOf(room),
-    name: shortName(room),
-    preview: line.text,
-    time: rowTime(room.lastTs, ctx.model.now),
-    unread: room.unread,
-    isWarn: line.isWarn,
-    isActive: room.id === ctx.model.activeId && ctx.model.view === "chat",
-    pin: ctx.look.pin
-  });
-  const drawing = SvgOf(ctx, pic, `row-pic-${room.id}`);
-  if (drawing === null)
-    return TextRow(ctx, room);
-  return PressRow(ctx.ui, { box: `row-${room.id}`, key: `open-${room.id}`, drawing, onPress: () => ctx.on.select(room.id) });
+  const isOpen = room.id === ctx.model.activeId && ctx.model.view === "chat";
+  const name = shortName(room);
+  const mark = SvgOf(ctx, roomMarkPic({ glyph: glyphOf(room), name, paint: markPaint(room, line.isWarn), pin: ctx.look.pin }), `row-pic-${room.id}`);
+  const head = [
+    h(Text, {
+      key: "name",
+      bold: true,
+      ...isOpen ? { color: ctx.look.signal.fg } : {}
+    }, name),
+    h(Text, {
+      key: "time",
+      ...ctx.look.loText
+    }, rowTime(room.lastTs, ctx.model.now)),
+    room.unread > 0 ? h(Text, {
+      key: "unread",
+      color: ctx.look.signal.fg,
+      bold: true
+    }, paneWords().unreadMeta(room.unread)) : null
+  ];
+  return ActionRow(ctx.ui, { box: `row-${room.id}`, key: `open-${room.id}`, label: paneWords().open, mark, head, body: [SecondLine(ctx, room)], onPress: () => ctx.on.select(room.id) });
 }
 function Top(ctx) {
   const { Text } = ctx.ui;
@@ -11945,7 +11919,6 @@ function onBand(on) {
     };
     return pinned(e, bandTree($.ui.resolve(e), {
       surface: e.surface,
-      columns: e.props.bodyColumns,
       line,
       theirs,
       onOpen: open,

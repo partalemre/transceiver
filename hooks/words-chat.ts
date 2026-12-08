@@ -5,7 +5,6 @@ import { dative, genitive, possessive } from './tr'
 import { countOf } from './words-count'
 
 const EN = {
-  close: 'Close',
   details: 'Details',
   why: 'Why?',
   newMessages: (n: number) => countOf(n, { one: 'new message', many: 'new messages' }),
@@ -52,8 +51,7 @@ const EN = {
   budget: (o: { used: number; limit: number }) => `Ask budget ${o.used}/${o.limit} today`,
   today: (o: { answered: number; modelless: number; denied: number }) => `Today: ${countOf(o.answered, { one: 'query', many: 'queries' })} · ${o.modelless} at 0 tokens · ${o.denied} denied`,
   live: (isOn: boolean) => `Live mode ${isOn ? 'on' : 'off'}`,
-  turnOff: 'Turn off',
-  turnOn: 'Turn on',
+  change: 'Change',
   you: 'you',
   waitingLine: '└ waiting for an answer…',
   waitingQueued: (waiting: string) => `◷ ${waiting}; your messages are queued.`,
@@ -69,7 +67,6 @@ const EN = {
 }
 
 const TR: typeof EN = {
-  close: 'Kapat',
   details: 'Ayrıntılar',
   why: 'Neden?',
   newMessages: n => `${n} yeni mesaj`,
@@ -115,8 +112,7 @@ const TR: typeof EN = {
   budget: o => `Ask bütçesi ${o.used}/${o.limit} bugün`,
   today: o => `Bugün ${o.answered} sorgu cevaplandı, ${o.modelless} tanesi 0 token · ${o.denied} reddedildi`,
   live: isOn => `Canlı mod ${isOn ? 'açık' : 'kapalı'}`,
-  turnOff: 'Kapat',
-  turnOn: 'Aç',
+  change: 'Değiştir',
   you: 'sen',
   waitingLine: '└ cevap bekleniyor…',
   waitingQueued: waiting => `◷ ${waiting}; yazdıkların sırada.`,

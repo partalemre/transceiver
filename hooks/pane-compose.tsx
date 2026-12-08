@@ -5,7 +5,7 @@
 import type { RenderElement } from 'claude-code'
 
 import { ASK_DAILY_LIMIT } from './limits'
-import { GlyphPic, Rule, within, type Ctx } from './pane-kit'
+import { Fold, GlyphPic, Rule, within, type Ctx } from './pane-kit'
 import { StateText } from './pane-state'
 import { isModeType, specOf, supportedSpecs, type QuerySpec } from './query-menu'
 import type { RoomView } from './state-types'
@@ -33,11 +33,11 @@ export const canAskAgents = (room: RoomView): boolean => room.kind === 'project'
 
 // A quiet press with the star the sheet's free `ask` wears, not a grey pill.
 function AskButton(ctx: Ctx, room: RoomView): RenderElement {
-  const { Box, Button } = ctx.ui
+  const { Box } = ctx.ui
   return (
     <Box key="ask-more" flexDirection="row" alignItems="center" flexShrink={0}>
       {GlyphPic(ctx, { glyph: 'star', paint: 'edit', key: 'ask-more-star' })}
-      <Button key={`ask-more-${room.id}`} label={ctx.model.isSheetOpen ? chatWords().close : chatWords().askAgent(room.peerName)} plain onPress={() => ctx.on.toggleSheet(room.id)} />
+      {Fold(ctx, { key: `ask-more-${room.id}`, label: chatWords().askAgent(room.peerName), isOpen: ctx.model.isSheetOpen, onPress: () => ctx.on.toggleSheet(room.id) })}
     </Box>
   )
 }

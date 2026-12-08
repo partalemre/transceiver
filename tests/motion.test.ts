@@ -24,7 +24,7 @@ function syncs() {
   return { ra, re: projectEliti({ isDenied: false }), rz: dmZeynep() }
 }
 
-// A pressed row is a still image under its button (kit/press.tsx); every other drawing is a frame.
+// Every drawing of the pane is a frame (kit/moving.ts); the page header's is left out.
 const svgsOf = async (ui: any) => (await ui.findAll({ type: 'Svg' })).filter((svg: any) => svg.props.isInteractive === true && !String(svg.props.alt).startsWith('Ekip mesajları'))
 const sources = async (ui: any): Promise<string[]> => (await svgsOf(ui)).map((svg: any) => svg.props.source as string)
 // The dot of a person here lately.

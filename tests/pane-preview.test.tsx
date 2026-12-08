@@ -29,13 +29,17 @@ const OPEN_DIFF = `open-tx-${idAt(18)}`
 const EMPTY_TITLE = 'Bilgisayarlarını bağla'
 const EMPTY_BODY = 'Mac\'in ve Windows bilgisayarın Claude hesabın üzerinden birbirini bulur. Paylaşım yok, yapıştırılacak link yok.'
 
-// Engine 2.1.293 (the desktop app's) refuses a Button without a string label: the whole pane then goes undrawn.
+// Engine 2.1.293 (the desktop app's) refuses a Button without a string label: the whole pane then goes undrawn. And
+// since app 18.x a label of blanks or Hangul fillers has no width, so only a 28 px spot takes the click (MODZ
+// DESIGN.md §0.5): every button says a word.
 type Node = { type?: string; props?: { label?: unknown }; children?: unknown[] }
+const BLANK_LABEL = /^[\s\u3164]*$/
 function unlabeledButtons(node: unknown): string[] {
   if (node === null || typeof node !== 'object') return []
   const n = node as Node
   const kids = n.children ?? []
-  const isBad = n.type === 'Button' && (typeof n.props?.label !== 'string' || kids.some(k => typeof k === 'object' && k !== null))
+  const label = n.props?.label
+  const isBad = n.type === 'Button' && (typeof label !== 'string' || BLANK_LABEL.test(label) || kids.some(k => typeof k === 'object' && k !== null))
   return [...(isBad ? [JSON.stringify(n).slice(0, 120)] : []), ...kids.flatMap(unlabeledButtons)]
 }
 
@@ -138,4 +142,19 @@ for (const isLight of [false, true]) {
       })
     }
   }
+}
+
+// The line above the prompt while the pane is off screen: the newest unread room, at a docked chat's width and a wide one.
+for (const columns of [NARROW, 100]) {
+  test(`preview: band-${columns}`, async ($: any, on: any) => {
+    const world = paneWorld(on, { rooms: ALL, syncs: syncs(), isShown: false })
+    await startSession($, world, { isBypass: true, surface: 'desktop' })
+    const band = await $.ui.mount({ plugin: 'transceiver', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: columns, hasSurvey: false }, viewport: { columns, rows: 40, isFullscreen: false } })
+    await world.clock.settle()
+    const tree = JSON.stringify(await band.drawn())
+    console.log(`@@TREE@@band-${columns}@@${tree}`)
+    expect(isInText(JSON.parse(tree), 'Alperen')).toBe(true)
+    expect(unlabeledButtons(JSON.parse(tree))).toEqual([])
+    await band.unmount()
+  })
 }
