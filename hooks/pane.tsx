@@ -4,7 +4,7 @@
 import type { ElementTable, RenderElement, RenderSurface } from 'claude-code'
 
 import type { PaneHandlers } from './actions'
-import { HomeButton } from './home'
+import { HomeButton } from './kit/home'
 import { RoomInfo } from './pane-aside'
 import { ChatView } from './pane-chat'
 import { AddView, SettingsView } from './pane-forms'
@@ -83,7 +83,7 @@ function Wide(ctx: Ctx, pad: number): RenderElement {
 function HomeRow(ui: ElementTable, o: { onHome: (() => void) | undefined; pad: number }): RenderElement | null {
   const { Box } = ui
   if (o.onHome === undefined) return null
-  return <Box key="home-pad" paddingX={o.pad} paddingTop={o.pad / 2}>{HomeButton(ui, o.onHome)}</Box>
+  return <Box key="home-pad" paddingX={o.pad} paddingTop={o.pad / 2}>{HomeButton(ui, o.onHome, paneWords().title)}</Box>
 }
 
 export function drawPane(ui: ElementTable, o: DrawOpts): RenderElement {
@@ -98,7 +98,7 @@ export function drawPane(ui: ElementTable, o: DrawOpts): RenderElement {
   const home = o.model.view === 'chat' && !isWide ? null : HomeRow(ui, { onHome: o.onHome, pad })
   // Less the pane's own padding above and below, so the field ends inside the pane, not under its fold.
   const rows = o.rows === undefined || isText ? undefined : Math.max(1, o.rows - pad - (home === null ? 0 : HOME_ROWS))
-  const ctx: Ctx = { ui, surface: o.surface, look, columns, px: pxOf(columns), isWide, rows, model: o.model, on: o.on }
+  const ctx: Ctx = { ui, surface: o.surface, look, columns, px: pxOf(columns), isWide, rows, isHomed: o.onHome !== undefined, model: o.model, on: o.on }
   if (isWide) return <Box flexDirection="column" width={columns}>{home}{Wide(ctx, pad)}</Box>
   // No ground of its own: the pane is drawn straight on the app's panel, as the MODZ hub is.
   const inner = sized(ctx, columns - pad * 2)

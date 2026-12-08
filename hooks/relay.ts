@@ -1,3 +1,4 @@
+import { NoArtifacts } from './artdb'
 import { alreadyStoredPath, errorKind, type DbDoc, gonePin, parseDocs, parseDocsUsed, parseSelfUid, parseWriteVersion } from './dbtext'
 import { COMPACT_GONE_RESENDS, COMPACT_PAGE, DAYS_PAGE, HEADS_PAGE, SINCE_PAGE } from './limits'
 import { openHead, sealHead } from './heads'
@@ -8,7 +9,8 @@ import type { CallResult, ToolHost } from './host'
 
 export type { CallResult } from './host'
 export type ToolCaller = (input: Record<string, unknown>) => Promise<CallResult>
-export type RelayErrorKind = 'denied' | 'conflict' | 'missing' | 'failed'
+// `unreachable`: this session has no way to artifacts at all (artdb.ts), which says nothing about the room.
+export type RelayErrorKind = 'denied' | 'conflict' | 'missing' | 'failed' | 'unreachable'
 export type HeadState = { head: Head; version: number }
 export type HeadEntry = HeadState & { uid: string }
 
@@ -75,7 +77,7 @@ async function invoke(call: ToolCaller, input: Record<string, unknown>): Promise
   try {
     return await call({ tool: 'ArtifactData', ...input })
   } catch (cause) {
-    throw new RelayError('failed', `ArtifactData ${String(input.action)} failed`, { cause })
+    throw new RelayError(cause instanceof NoArtifacts ? 'unreachable' : 'failed', `ArtifactData ${String(input.action)} failed`, { cause })
   }
 }
 

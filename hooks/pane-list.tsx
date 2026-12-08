@@ -3,8 +3,9 @@
 // The foot holds "Settings", and a status only when something is wrong. The terminal draws the same as lines.
 import type { RenderElement } from 'claude-code'
 
+import { isStaleInvite } from './hub'
+
 import { waitingText } from './connection'
-import { DAY_MS } from './limits'
 import { Cards } from './pane-cards'
 import { EmptyView } from './pane-empty'
 import { paneHead } from './kit/pane-head'
@@ -22,7 +23,6 @@ import { paneWords } from './words-pane'
 const ROW_CHROME_CELLS = 8
 const BADGE_CELLS = 4
 
-const STALE_INVITE_MS = 7 * DAY_MS
 
 const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`)
 
@@ -36,7 +36,7 @@ function rowGlyph(room: RoomView): string {
 // A row's second line: what is wrong with the room, else its last message (or why there is none yet).
 function lineOf(room: RoomView): { text: string; isWarn: boolean } {
   const w = paneWords()
-  if (room.isTroubled) return { text: w.troubled, isWarn: true }
+  if (room.isTroubled) return { text: w.troubled[room.trouble ?? 'down'], isWarn: true }
   if (room.isBoxBlocked) return { text: w.boxBlocked, isWarn: true }
   if (room.lastText !== '') return { text: room.lastText, isWarn: false }
   if (room.kind === 'devices' && room.isWaiting) return { text: w.bridgeRowWaiting, isWarn: false }
@@ -102,9 +102,11 @@ function Top(ctx: Ctx): RenderElement {
   const { Text } = ctx.ui
   const unread = ctx.model.rooms.reduce((n, r) => n + r.unread, 0)
   const meta = [unread > 0 ? paneWords().unreadMeta(unread) : '', paneWords().beta].filter(Boolean).join(' · ')
-  if (isText(ctx)) return Title(ctx, { key: 'list-title', text: `Transceiver · ${meta}` })
-  const pic = paneHead({ glyph: 'bell', title: 'Transceiver', meta, tone: unread > 0 ? 'live' : 'idle', width: ctx.px })
-  return SvgOf(ctx, themed(pic, ctx.look.pin), 'list-head') ?? <Text key="list-head">Transceiver</Text>
+  const title = paneWords().title
+  if (ctx.isHomed) return <Text key="list-meta" {...ctx.look.loText}>{meta}</Text>
+  if (isText(ctx)) return Title(ctx, { key: 'list-title', text: `${title} · ${meta}` })
+  const pic = paneHead({ glyph: 'bell', title, meta, tone: unread > 0 ? 'live' : 'idle', width: ctx.px })
+  return SvgOf(ctx, themed(pic, ctx.look.pin), 'list-head') ?? <Text key="list-head">{title}</Text>
 }
 
 function Section(ctx: Ctx, o: { key: string; title: string | null; rooms: RoomView[] }): RenderElement | null {
@@ -146,8 +148,7 @@ export function RoomsColumn(ctx: Ctx): RenderElement {
   const rooms = ctx.model.rooms
   if (rooms.length === 0) return <Box key="rooms" flexDirection="column" gap={1}>{Top(ctx)}{Cards(ctx)}{EmptyView(ctx)}</Box>
   const projects = rooms.filter(r => r.kind === 'project')
-  // A friend who never came for a week stops taking up the list; the room returns as soon as they join.
-  const people = rooms.filter(r => r.kind === 'dm' && !(r.isWaiting && ctx.model.now - r.lastTs > STALE_INVITE_MS))
+  const people = rooms.filter(r => r.kind === 'dm' && !isStaleInvite(r, ctx.model.now))
   const devices = rooms.filter(r => r.kind === 'devices')
   const isMixed = projects.length > 0 && people.length > 0
   return (

@@ -26,6 +26,8 @@ export type Ctx = {
   isWide: boolean
   // The part's height in rows when the host says it (desktop only).
   rows?: number
+  // The MODZ page header is drawn above (kit/home.tsx): it names the page, so the list does not name it again.
+  isHomed: boolean
   model: PaneModel
   on: PaneHandlers
 }

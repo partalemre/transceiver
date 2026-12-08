@@ -16,6 +16,9 @@ export const POLL_BACKOFF = 2
 // Reads that fail in a row before a room says so: one or two are routine (rate limits, another session writing the
 // same sync state) and would only make the warning flicker.
 export const TROUBLE_AFTER_FAILURES = 6
+// A room past that is asked this rarely while it is not on screen: a room that is gone, or a session that cannot
+// reach it, must not mean a call every half minute from every open session, for weeks.
+export const POLL_TROUBLE_MS = 10 * 60_000
 export const KEEP_ENTRIES = 500
 
 export const ASK_MODEL = 'haiku'
@@ -33,6 +36,8 @@ export const RUN_TIMEOUT_MS = 15_000
 export const COLLAB_PAGE = 100
 export const DAY_MS = 24 * 60 * 60 * 1_000
 export const COMPACT_AFTER_MS = 7 * DAY_MS
+// A friend who never came for this long stops taking up the list (and the hub's count); the room returns once they join.
+export const STALE_INVITE_MS = 7 * DAY_MS
 export const ROLLOVER_DOCS = 20_000
 
 // Retention (T15). A batch holds at most 50 writes: the day doc and 49 deletes.

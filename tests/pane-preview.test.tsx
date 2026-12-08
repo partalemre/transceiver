@@ -108,7 +108,7 @@ const SHOTS: Shot[] = [
   { label: 'project-sheet', isBypass: true, presses: ['open-re', 'ask-more-re'], sees: 'sheet-grep' },
   { label: 'project-mode', isBypass: true, presses: ['open-re', 'ask-more-re', 'sheet-grep'], sees: 'Aranacak metin' },
   { label: 'error', isBypass: true, presses: ['open-add', 'add-dm'], artifact: () => ({ deny: 'not now' }), sees: 'Oda açılamadı' },
-  { label: 'created', isBypass: true, presses: ['open-add', 'add-dm'], sees: 'Linki kopyala', texts: ['Kutun hazır.', 'https://claude.ai/artifact/NEWROOM1x'] },
+  { label: 'created', isBypass: true, presses: ['open-add', 'add-dm'], sees: 'Linki kopyala', texts: ['Mesaj kutun hazır: mesajlarının durduğu, sana ait claude.ai sayfası.', 'https://claude.ai/artifact/NEWROOM1x'] },
   { label: 'add', isBypass: true, presses: ['open-add'], sees: 'Linkim var' },
   { label: 'settings', presses: ['open-settings'], sees: 'Nasıl paylaşılır' },
   { label: 'wide', isBypass: true, presses: ['open-ra'], columns: WIDE, sees: 'Gelirim! Saat kaçta?' },

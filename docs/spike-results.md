@@ -56,3 +56,46 @@ Measured with `ArtifactData` from a cloud session on the spike artifact, the sam
   db batch write failed (version_mismatch): the batch is atomic, so nothing was written — none of the writes applied. writes[0] (write 1 of 1, "outbox/<uid>/msgs/m0003probe") was pinned to version 1 and that document has changed or may have been deleted (the server named no current version): …
   ```
   → Compaction must treat "may have been deleted (the server named no current version)" on a delete entry as already done: drop that entry and resend the rest.
+
+## claude-artifacts (measured 2026-12-08, desktop engine 2.1.335)
+
+The desktop app no longer has the built-in `Artifact` and `ArtifactData` tools: `$.tool.call` throws
+`no tool named "ArtifactData" in this session. The MCP server 'claude-artifacts' replaced the built-in Artifact
+tools here. … Sessions without that server may still have ArtifactData.` A terminal session has no such server:
+`$.mcp.call` throws `no connected MCP tool "db_list" on a server named "claude-artifacts"`. `hooks/artdb.ts`
+answers the relay's old calls from the server and falls back to the built-in tools where the server is absent.
+
+Reads, through `$.mcp.call('claude-artifacts', tool, args)`. `slug` takes the artifact's url as well as its UUID.
+The result is text blocks: a JSON summary, then (when there are documents) the documents inside a tag the server
+names per call, one JSON object a line, then a reminder.
+
+- `db_whoami {slug}` → `{"id":"u_…","role":"owner"}`
+- `db_get {slug, path}` → `{"notice":…,"count":1,"exists":true,"updatedAt":…,"version":1}` and
+  `<untrusted-document-<hex>>\n{…the document's data alone…}\n</untrusted-document-<hex>>`; a missing document is
+  `{"exists":false}`, not an error.
+- `db_list {slug, collection, limit}` and `db_query {slug, collection, where:[{field,op,value}], orderBy:{field,direction}, limit}`
+  → `{"notice":…,"count":n,"nextCursor":""}` and one `{"data":{…},"id":…,"updatedAt":…,"version":n}` a line in
+  the tag; no match is the single block `{"docs":[],"nextCursor":""}`.
+- `db_profiles {slug, ids}` → `{"notice":…,"profiles":{"u_…":{"name":"<untrusted-comment-<hex>>Name</untrusted-comment-<hex>>", …}}}`
+- `list_artifacts {limit, shared_only?}` → `{"artifacts":[{"slug","title","url","rel":"mine"|"shared",…}], …}`.
+  With `query` the list is paged and a first page can be empty.
+- An artifact that does not exist or is not shared: an error whose text is `not found`.
+
+Writes, `db_write {slug, ops:[{op:"set"|"delete", path, data?, ifVersion?}]}`, all or nothing:
+
+- committed → `{"results":[{"version":1},{}],"slug":…,"url":…,"usage":{"documents":5,"maxDocuments":25000,…}}`
+  (a delete's result is `{}`; a call of deletes alone carries no `usage`).
+- a `set` on a document that exists, without `ifVersion` →
+  `{"error":{"code":"version_mismatch","index":0,"message":"this document already exists and the write carried no ifVersion — …","required":true,"status":409,"version":1}}`
+- a stale `ifVersion` → `{"error":{"code":"version_mismatch","index":1,"message":"the document has changed since the version this write was pinned to — nothing was written","status":409,"version":2}}`
+- a pinned write whose document is gone → the same, with no `version`.
+- `index` is left out when the call holds one op.
+
+Through `$.mcp.call` from a mod (measured the same day in a real desktop session, on an unused private test
+mailbox's `probe/` collection, emptied after): a committed write and each refusal above come back exactly so, as
+one text block holding that JSON, with `isError: true` on a refusal; `not found` is one text block with
+`isError: true`.
+
+Not measured: a document too large for one answer (`nextCursor` on `db_get`; a list marks such a row `tooLarge`
+and carries no data, so artdb.ts leaves it out), and publishing a page. A new mailbox therefore cannot be
+published where only the server exists; it fails with one plain sentence.

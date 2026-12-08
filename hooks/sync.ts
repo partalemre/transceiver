@@ -1,10 +1,10 @@
-import { DAYS_PULL_AFTER_MS, KEEP_ENTRIES, POLL_BACKOFF, POLL_CLOSED_MS, POLL_MAX_MS, POLL_OPEN_MS, SINCE_PAGE } from './limits'
+import { DAYS_PULL_AFTER_MS, KEEP_ENTRIES, POLL_BACKOFF, POLL_CLOSED_MS, POLL_MAX_MS, POLL_OPEN_MS, POLL_TROUBLE_MS, SINCE_PAGE, TROUBLE_AFTER_FAILURES } from './limits'
 import { authorKey } from './authors'
 import { emptyHead, isSealedAway, isUnreadable } from './protocol'
 import type { Head, Message } from './protocol'
 import { RelayError } from './relay'
 import { setAudience } from './seal'
-import type { HeadEntry, HeadState, Relay } from './relay'
+import type { HeadEntry, HeadState, Relay, RelayErrorKind } from './relay'
 import { mergeEntries, type Entry } from './timeline'
 
 export type RoomSync = {
@@ -16,6 +16,8 @@ export type RoomSync = {
   entries: Entry[]
   pending: Message[]
   failures: number
+  // Why the last poll failed, while it does: the pane says it in plain words instead of "reconnecting".
+  trouble?: RelayErrorKind
   // Which mailbox each author (authors.ts key) writes, for their names; and the other members' mailboxes the last
   // poll could not read (not shared with this person yet, or gone).
   boxOf: Record<string, string>
@@ -45,6 +47,7 @@ export function enqueue(state: RoomSync, message: Message): RoomSync {
 }
 
 export function nextDelay(opts: { isPaneOpen: boolean; failures: number }): number {
+  if (!opts.isPaneOpen && opts.failures >= TROUBLE_AFTER_FAILURES) return POLL_TROUBLE_MS
   const base = opts.isPaneOpen ? POLL_OPEN_MS : POLL_CLOSED_MS
   return Math.min(POLL_MAX_MS, base * POLL_BACKOFF ** opts.failures)
 }
@@ -179,6 +182,11 @@ async function ackOutcome(opts: TickOpts, fresh: Entry[]): Promise<Outcome> {
   }
 }
 
+function withTrouble(state: RoomSync, trouble: RelayErrorKind | undefined): RoomSync {
+  const { trouble: _, ...rest } = state
+  return trouble === undefined ? rest : { ...rest, trouble }
+}
+
 // A write the session has not approved yet (spike R1) must not stop reading: pull still runs, sends wait.
 // Before the first poll that saw the heads, everyone known stands in.
 export const audienceKeys = (s: RoomSync): string[] =>
@@ -192,10 +200,14 @@ export async function tick(opts: TickOpts): Promise<TickResult> {
     const pulled = await pull({ relay: opts.relay, boxes: opts.boxes ?? [], state: sent.state, now: opts.now })
     setAudience(opts.relay.url, audienceKeys(pulled.state))
     const acked = sent.isDenied || !canWrite ? settled(pulled.state) : await ackOutcome({ ...opts, state: pulled.state }, pulled.fresh)
-    const failures = sent.hasFailed || acked.hasFailed ? opts.state.failures + 1 : 0
-    return { state: { ...acked.state, failures }, fresh: pulled.fresh, isDenied: sent.isDenied || acked.isDenied }
+    const hasFailed = sent.hasFailed || acked.hasFailed
+    const state = withTrouble({ ...acked.state, failures: hasFailed ? opts.state.failures + 1 : 0 }, hasFailed ? 'failed' : undefined)
+    return { state, fresh: pulled.fresh, isDenied: sent.isDenied || acked.isDenied }
   } catch (err) {
     const failed = asOutcome(sent.state, err)
-    return { state: { ...failed.state, failures: opts.state.failures + 1 }, fresh: [], isDenied: sent.isDenied }
+    const kind = err instanceof RelayError ? err.kind : 'failed'
+    // A session that cannot reach artifacts at all says nothing about the room: the count every session shares stays.
+    const failures = opts.state.failures + (kind === 'unreachable' ? 0 : 1)
+    return { state: withTrouble({ ...failed.state, failures }, kind), fresh: [], isDenied: sent.isDenied }
   }
 }

@@ -28,7 +28,11 @@ const EN = {
   pairRow: 'Two-person project room',
   notChecked: 'GitHub not asked yet; asked on the first question',
   checked: (ago: string) => `GitHub checked ${ago}`,
-  troubled: 'Reconnecting…',
+  troubled: {
+    down: 'Can\'t reach this room: the internet or claude.ai isn\'t answering. It is tried again on its own, more often while the room is open.',
+    gone: 'This room\'s claude.ai page wasn\'t found: it was deleted, or it is no longer shared with you.',
+    away: 'This chat can\'t reach claude.ai pages (it happens in a terminal, or with no Claude account signed in). Look from a chat in the desktop app.',
+  },
   blocked: (who: string) => `${who} hasn't shared their mailbox with you yet. Ask them to share it on claude.ai.`,
   closed: (why: string) => `The AIs are off: ${why}.`,
   spent: (limit: number) => `Your AI used today's ${limit} answers. New questions wait for your approval.`,
@@ -57,8 +61,12 @@ const TR: typeof EN = {
   pairRow: 'İki kişilik proje odası',
   notChecked: 'GitHub henüz sorulmadı; ilk soruda sorulur',
   checked: ago => `GitHub ${ago} kontrol edildi`,
-  troubled: 'Yeniden bağlanıyor…',
-  blocked: who => `${who} kutusunu henüz seninle paylaşmadı; claude.ai'de paylaşmasını iste.`,
+  troubled: {
+    down: 'Odaya ulaşılamıyor: internet ya da claude.ai yanıt vermiyor. Kendiliğinden yeniden denenir; oda açıkken daha sık.',
+    gone: 'Bu odanın claude.ai sayfası bulunamadı: silinmiş ya da seninle paylaşımı kaldırılmış.',
+    away: 'Bu sohbet claude.ai sayfalarına ulaşamıyor (terminalde ya da Claude hesabı açık değilken olur). Masaüstü uygulamasındaki bir sohbetten bak.',
+  },
+  blocked: who => `${who} mesaj kutusunu (claude.ai sayfasını) henüz seninle paylaşmadı; claude.ai'de paylaşmasını iste.`,
   closed: why => `Yapay zekâlar kapalı: ${why}.`,
   spent: limit => `Yapay zekânın bugünkü ${limit} cevap hakkı doldu; yeni sorular onayını bekler.`,
 }
@@ -127,7 +135,7 @@ export type Notice = { text: string; paint: 'warn' | 'danger'; hasWhy: boolean }
 
 export function noticeOf(room: RoomView): Notice | null {
   const w = words()
-  if (room.isTroubled) return { text: w.troubled, paint: 'warn', hasWhy: false }
+  if (room.isTroubled) return { text: w.troubled[room.trouble ?? 'down'], paint: 'warn', hasWhy: false }
   if (room.isBoxBlocked) return { text: w.blocked(room.peerName ?? w.otherSide), paint: 'warn', hasWhy: false }
   const p = room.project
   if (p === undefined) return null

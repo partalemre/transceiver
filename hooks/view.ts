@@ -84,6 +84,15 @@ function lastOf(room: RoomRecord, sync: RoomSync | undefined, input: ModelInput)
   }
 }
 
+// A room says something is wrong after enough failed reads in a row, or at once when this session cannot reach
+// artifacts at all; `trouble` is which of the three things the pane can say about it.
+function troubleOf(sync: RoomSync | undefined): Pick<RoomView, 'isTroubled' | 'trouble'> {
+  const isAway = sync?.trouble === 'unreachable'
+  const isTroubled = isAway || (sync?.failures ?? 0) >= TROUBLE_AFTER_FAILURES
+  if (!isTroubled) return { isTroubled }
+  return { isTroubled, trouble: isAway ? 'away' : sync?.trouble === 'missing' ? 'gone' : 'down' }
+}
+
 function roomView(room: RoomRecord, input: ModelInput): RoomView {
   const sync = input.syncs[room.id]
   const [peer] = peerUids(sync)
@@ -96,7 +105,7 @@ function roomView(room: RoomRecord, input: ModelInput): RoomView {
     gate: project === undefined ? 'unknown' : gateBadge(project.checks),
     ghLogin: project?.checks.isConfirmed === true ? project.checks.login : undefined,
     seed: room.kind === 'project' ? room.repo ?? room.id : peer ?? room.id,
-    unread, isTroubled: (sync?.failures ?? 0) >= TROUBLE_AFTER_FAILURES, isBoxBlocked: (sync?.unread.length ?? 0) > 0,
+    unread, ...troubleOf(sync), isBoxBlocked: (sync?.unread.length ?? 0) > 0,
     isWaiting: room.kind !== 'project' && room.boxes.length === 0 && peer === undefined,
     isUnseen: room.kind !== 'devices' && !isGitUrl(room.url) && !hasSeenMine(sync),
     ...lastOf(room, sync, input),

@@ -160,7 +160,7 @@ Messaging, polling and model-free questions use no model tokens: the mod calls C
 
 ## Develop
 
-- **Build.** A session loads `hooks/bundle.js`, never the `.ts` files beside it: one plain file starts a session faster than the engine reading each source file. After any edit under `hooks/`, run MODZ's `bin/modz build <path to this folder>` (needs [bun](https://bun.sh)) and commit the bundle with the change.
+- **Build.** A session loads `hooks/bundle.js`, never the `.ts` files beside it: one plain file starts a session faster than the engine reading each source file. After any edit under `hooks/`, run `bin/build` (needs [bun](https://bun.sh) and a MODZ checkout beside this folder, or `MODZ=/path/to/MODZ`) and commit the bundle with the change. It builds from this repo's own kit copy: MODZ's `bin/modz build` takes the kit from MODZ, whose rows moved on from the ones this pane still draws.
 - **Tests.** `claude plugin validate .` checks the plugin, and `claude plugin test .` runs the tests. `tsc -p .` type-checks it against the types Claude Code writes into `.claude-plugin/types/` when it hot-reloads the mod.
 - **Repo rooms.** `bun bin/gitroom-check.ts` runs the git transport against real git in a temp folder (the plugin's own tests may not start a process). `REPO=owner/name REPO_DIR=<checkout> python3 -I bin/e2e-repo.py` runs it live between two sessions on a real private repo and removes the refs it made.
 - **End to end.** `python3 -I bin/e2e.py` runs the whole flow live between two sessions with separate stores: DM, read receipts, project room, GitHub match and an agent question. It uses MODZ's `tools/desk` driver and creates private test mailboxes in your account.
