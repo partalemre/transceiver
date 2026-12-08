@@ -91,7 +91,11 @@ Writes, `db_write {slug, ops:[{op:"set"|"delete", path, data?, ifVersion?}]}`, a
 - a pinned write whose document is gone → the same, with no `version`.
 - `index` is left out when the call holds one op.
 
-Not measured: these refusals as `$.mcp.call` returns them (taken from the same server through the model's own
-tools; artdb.ts reads them from the result's text either way), a document too large for one answer
-(`nextCursor` on `db_get`), and publishing a page. A new mailbox therefore cannot be published where only the
-server exists; it fails with one plain sentence.
+Through `$.mcp.call` from a mod (measured the same day in a real desktop session, on an unused private test
+mailbox's `probe/` collection, emptied after): a committed write and each refusal above come back exactly so, as
+one text block holding that JSON, with `isError: true` on a refusal; `not found` is one text block with
+`isError: true`.
+
+Not measured: a document too large for one answer (`nextCursor` on `db_get`; a list marks such a row `tooLarge`
+and carries no data, so artdb.ts leaves it out), and publishing a page. A new mailbox therefore cannot be
+published where only the server exists; it fails with one plain sentence.
